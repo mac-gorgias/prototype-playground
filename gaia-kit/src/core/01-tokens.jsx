@@ -61,6 +61,7 @@ const LAYOUT = {
   composerPadding: "16px 24px 24px",
   checklistWidth: 280,
   stickToBottomThreshold: 80,   // px from bottom that still counts as "following" the thread
+  productNavWidth: 240,         // product left nav in sidebar mode (holds the onboarding checklist)
   gaiaSidebarWidth: 420,        // Gaia docked as a sidebar (UI mode "sidebar")
   sidebarGap: 12,               // gap between the product placeholder and the Gaia sidebar
 };

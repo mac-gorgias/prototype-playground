@@ -118,6 +118,26 @@ function renderThreadText(text, seenTerms) {
   return <React.Fragment>{out}</React.Fragment>;
 }
 
+/* Inline links in Gaia narration: "Chat is live at [urbanstems.com](https://urbanstems.com)."
+ * Typing shows the label only; the link appears once the line has finished typing. */
+const THREAD_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+function threadPlainText(text) { return typeof text === "string" ? text.replace(THREAD_LINK_RE, "$1") : text; }
+function renderThreadRich(text, seenTerms) {
+  if (typeof text !== "string" || !THREAD_LINK_RE.test(text)) return renderThreadText(text, seenTerms);
+  THREAD_LINK_RE.lastIndex = 0;
+  const out = [];
+  let cursor = 0, m, i = 0;
+  while ((m = THREAD_LINK_RE.exec(text))) {
+    if (m.index > cursor) out.push(<React.Fragment key={"t" + i}>{renderThreadText(text.slice(cursor, m.index), seenTerms)}</React.Fragment>);
+    out.push(<a key={"a" + i} href={m[2]} target="_blank" rel="noopener noreferrer" style={{ color: ACCENT, textDecoration: "none" }}>{m[1]} ↗</a>);
+    cursor = m.index + m[0].length;
+    i++;
+  }
+  THREAD_LINK_RE.lastIndex = 0;
+  if (cursor < text.length) out.push(<React.Fragment key="tend">{renderThreadText(text.slice(cursor), seenTerms)}</React.Fragment>);
+  return <React.Fragment>{out}</React.Fragment>;
+}
+
 async function copyToClipboard(text) {
   try {
     await navigator.clipboard.writeText(text);

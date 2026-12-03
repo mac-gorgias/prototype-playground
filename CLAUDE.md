@@ -91,6 +91,7 @@ GitHub Pages deploys automatically from the `main` branch root. Takes ~1–2 min
 | Voice Onboarding | `voice-onboarding` | TTS-guided onboarding |
 | Conversational Intake | `conversational-intake` | Cinematic multi-step intake |
 | Intake — AI Agent Trial | `intake-ai-agent-trial` | Scoped to AI Agent trial users, uses UrbanStems brand |
+| Gaia Onboarding: Consolidate Channels | `gaia-modular-onboarding-consolidate-channels` | Modular onboarding M1, Consolidate channels use case (gaia-kit v2 modules) |
 
 ## Gaia Story Kit (new conversational prototypes)
 
@@ -99,7 +100,8 @@ New Gaia conversation prototypes are built with the shared kit in `gaia-kit/` an
 - `gaia-kit/v1/` is the engine + UI, extracted from `intent-enablement-email-forwarding`. It keeps the 740px thread, 8ms typing, stick-to-bottom scroll, Axiom cards and 500px panels. **Never edit it by hand**: change `gaia-kit/src/`, run `gaia-kit/build.sh`, and put breaking changes in `v2/`.
 - `gaia-kit/v1/stories/onboarding.js` holds the base onboarding as chapters: signup, intro, welcome, platform, research, tone, skills, channels, forwarding, domain, recap, closing.
 - `gaia-kit/stories/` holds shared stories (including `modular-onboarding.js`, the goal-question root). Add new files there and never modify existing ones.
-- **Modular onboarding** (Notion: *Make onboarding modular*): modules live in `gaia-kit/modules/<id>.v<N>.js` and use cases in `gaia-kit/use-cases/`. A planner builds the path from the goal question. `prototypes/gaia-modular-onboarding-automate-support/` is milestone 1 (Automate support; Consolidate channels is a coming-soon stub). Modules can switch Gaia to a sidebar with a product placeholder in the middle. Reference: `.claude/skills/gaia-story/reference/modules.md`.
+- **Modular onboarding** (Notion: *Make onboarding modular*): modules live in `gaia-kit/modules/<id>.v<N>.js` and use cases in `gaia-kit/use-cases/`. A planner builds the path from the goal question. `prototypes/gaia-modular-onboarding-automate-support/` is milestone 1 for Automate support (Consolidate channels stubbed), and `prototypes/gaia-modular-onboarding-consolidate-channels/` is milestone 1 for Consolidate channels (v2 modules, Automate support stubbed). Modules can switch Gaia to a sidebar with a product placeholder in the middle. Reference: `.claude/skills/gaia-story/reference/modules.md`.
+- Both modular prototypes load `gaia-kit/stories/modular-onboarding.v2.js`: Gaia asks for the ecommerce platform (and connects Shopify) before the goal question, since AI Agent needs Shopify. Off Shopify, the goal question is skipped and Consolidate channels starts directly.
 - Every kit prototype has a `<script id="gaia-story-meta">` block with its mode, anchor, start point and modules. The skill reads it when making the next version.
 - `prototypes/gaia-onboarding-kit/` is the full onboarding running on the kit, kept for parity checks.
 - `?chapter=<name>` on any kit prototype starts at that chapter.

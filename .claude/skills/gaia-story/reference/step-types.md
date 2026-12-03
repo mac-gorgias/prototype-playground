@@ -24,6 +24,8 @@ plain object. Any value marked *(ctx)* can be a function `(ctx) => value` or a s
 
 ## Gaia talks
 
+Inline links in any Gaia line: `"Chat is live at [urbanstems.com](https://urbanstems.com)."` (typed as the label, the link appears once the line finishes).
+
 ```js
 { type: "ai", text: "Hi {{brand.name}} team." }            // typed at 8ms/char, then glossary tooltips
 { type: "ai", text: (ctx) => "…", delay: 500 }  // every line types at 8ms/char; `speed` is ignored
@@ -62,6 +64,7 @@ plain object. Any value marked *(ctx)* can be a function `(ctx) => value` or a s
 
 ```js
 { type: "confirm", label: "Connected to Shopify" }               // grey check row
+{ type: "confirm", label: "Chat installed", link: { label: "View on urbanstems.com", url: "https://urbanstems.com" } }  // + link (new tab)
 { type: "user", text: "Scripted user bubble" }
 { type: "research", sources: [{ favicon: "site.com", title: "…" }], summary: "Reviewed 2 sources" }
   // rotating sources (1.8s each) then collapsible summary; defaults to brand.researchSources
@@ -76,6 +79,12 @@ plain object. Any value marked *(ctx)* can be a function `(ctx) => value` or a s
   ephemeral: true,                                         // remove the card once resolved
   on: { approve: [ … ], reject: [ … ] },                   // steps per outcome; answers.tov = outcome
   devAnswer: "approve" }
+
+// Artifact card the merchant edits in place while the composer stays open (no holdComposer):
+{ type: "card", component: "ChatSettingsArtifact", await: true, events: { onApprove: "approve" }, resolvedProp: "approved",
+  chatPlaceholder: "Ask for a change, e.g. use #2B6CB0",
+  onChat: (ctx, text) => { /* apply the typed change */ return "Done, I've updated it."; },  // Gaia's reply
+  on: { approve: [ … ] }, devAnswer: "approve" }
 
 { type: "custom", await: true, render: ({ ctx, resolve, resolved, value }) => <div>…</div>, on: { … } }
   // JSX escape hatch — needs Babel + <script type="text/babel"> in the prototype
@@ -96,12 +105,14 @@ plain object. Any value marked *(ctx)* can be a function `(ctx) => value` or a s
 { type: "branch", on: "platform", cases: { shopify: [ … ] }, default: [ … ] }   // on: answer id or (ctx) => value
 { type: "when", if: (ctx) => ctx.answers.platform !== "shopify", then: [ … ], else: [ … ] }
 { type: "group", steps: [ … ] }                 // reuse a list of steps
+{ type: "module", id: "connect-ecommerce-platform" }   // run one module outside a plan (before the goal question); skipped if done, later plans drop it
 { type: "goto", to: "ask-again" }               // loops / jump to a root-level label
 { type: "retract", tag: "inbox" }               // remove earlier items with that tag (e.g. "pick a different provider")
 { type: "set", values: { platformRetry: true } }
 { type: "do", run: (ctx) => { … } }             // anything else; may call ctx.goto()
 { type: "checklist", complete: "tone" }         // tick a floating-checklist item
 { type: "panel", open: "preview", props: { skillIdx: 0 } }   // or { type: "panel" } to close
+{ type: "dock", component: "ChatLauncherDock", panel: "ChatPreviewPanel" }  // shown bottom right while that panel is closed; click reopens it with its last props. { type: "dock" } removes it
 { type: "screen", screen: "signup" | "intro" }  // full-page screens (needs screens module)
 { type: "end" }                                 // stop; composer becomes free chat
 { type: "end", screen: "closing", props: { enabledSkillCount: 4 } }

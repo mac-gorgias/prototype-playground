@@ -174,9 +174,32 @@ function YesNoCard({ title, options, onSelect }) {
 
 /* ─── Connect step card ───
  * Two-click pattern from the source: first click opens the OAuth/app URL in a new tab and the
- * button becomes "I'm done"; second click confirms. */
-function ConnectStepCard({ pillLabel, pillIcon, heading, body, connectLabel, doneLabel = "I'm done", url, secondaryLabel, onSecondary, onConnected }) {
+ * button becomes "I'm done"; second click confirms.
+ * inline (step.inline): the card's status updates in place (Mac, 2026-12-03): Connect → "Connecting" (spinner, while
+ * the merchant is in the other tab; completes ~1.5s after they come back) → "Connected" (check). The card stays. */
+function ConnectStepCard({ pillLabel, pillIcon, heading, body, connectLabel, doneLabel = "I'm done", url, secondaryLabel, onSecondary, onConnected, inline, connected }) {
   const [clicked, setClicked] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  useEffect(() => {
+    if (!connecting || connected) return;
+    let timer = null;
+    const arm = () => { clearTimeout(timer); if (!document.hidden) timer = setTimeout(onConnected, 1500); };
+    arm();
+    document.addEventListener("visibilitychange", arm);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", arm); };
+  }, [connecting, connected]);
+  if (inline) return (
+    <div style={{ marginBottom: 16 }} onClick={(e) => e.stopPropagation()}>
+      <ConnectCard
+        pillLabel={pillLabel} pillIcon={pillIcon} heading={heading} body={body} artifact
+        status={connected ? "connected" : connecting ? "connecting" : null}
+        primaryLabel={connectLabel}
+        onPrimary={() => { if (url) window.open(url, "_blank"); setConnecting(true); }}
+        secondaryLabel={secondaryLabel}
+        onSecondary={onSecondary}
+      />
+    </div>
+  );
   return (
     <div style={{ marginBottom: 16 }} onClick={(e) => e.stopPropagation()}>
       <ConnectCard

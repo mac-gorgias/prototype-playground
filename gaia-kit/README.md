@@ -62,10 +62,11 @@ Mirrors the Notion model (use case → module → step → Gaia tool). Modules a
 cases; a small deterministic planner adds requirements, drops what's already done, starts silent modules in
 the background, and ends with the best next action (e.g. the path to AI Agent after Consolidate channels).
 Modules can switch Gaia into a **sidebar** with a product placeholder in the middle. See
-`.claude/skills/gaia-story/reference/modules.md` and `prototypes/gaia-modular-onboarding-automate-support/`.
+`.claude/skills/gaia-story/reference/modules.md`, `prototypes/gaia-modular-onboarding-automate-support/` and
+`prototypes/gaia-modular-onboarding-consolidate-channels/`.
 
-The Consolidate channels modules (social, chat, assignment, notification, auto-close, tours) are skeletons
-written from the spec's user stories and catalog wins — refine them from each module's Notion page.
+The Consolidate channels modules started as v1 skeletons; their v2 files follow each module's Notion page and
+are used by `prototypes/gaia-modular-onboarding-consolidate-channels/` (with `consolidate-channels.v2.js`).
 
 **Open question (confirm with Julien):** Automate support now connects email *before* AI Agent setup,
 because the AI Agent module's win needs a channel. The original flow set up skills first. See the note

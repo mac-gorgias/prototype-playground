@@ -350,7 +350,9 @@ function ClosingScreen({ onAction1, onAction2, isNonShopify, enabledSkillCount }
   );
 }
 
-function HomePage({ onContinueSetup, onNotShopify, hideSetupBanner }) {
+/* banner (optional): { title, body, actions: false } replaces the default setup banner copy, e.g. once a use case
+ * is complete. actions: false hides "Continue setup" / "I'm not on Shopify". */
+function HomePage({ onContinueSetup, onNotShopify, hideSetupBanner, banner }) {
   const sidebarNavItems = [
     { key: "home", label: "Home", active: true, icon: (c) => (
       <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
@@ -564,14 +566,14 @@ function HomePage({ onContinueSetup, onNotShopify, hideSetupBanner }) {
             <h2 style={{
               fontSize: 18, fontWeight: 600, color: "#1a1a1a", margin: "0 0 12px 0",
               fontFamily: "'Inter', sans-serif",
-            }}>Your setup is almost complete</h2>
+            }}>{(banner && banner.title) || "Your setup is almost complete"}</h2>
             <p style={{
               fontSize: 14, lineHeight: "22px", color: "#1a1a1a", margin: "0 0 20px 0",
               fontFamily: "'Inter', sans-serif", fontWeight: 400,
             }}>
-              Allow Gaia, your Gorgias AI assistant, to guide you through your remaining setup steps to get the most out of Gorgias. It will help you connect your first channel, integrate with your ecommerce platform, and start automating support.
+              {(banner && banner.body) || "Allow Gaia, your Gorgias AI assistant, to guide you through your remaining setup steps to get the most out of Gorgias. It will help you connect your first channel, integrate with your ecommerce platform, and start automating support."}
             </p>
-            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            {!(banner && banner.actions === false) && <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
               <button
                 onClick={onContinueSetup}
                 style={{
@@ -590,7 +592,7 @@ function HomePage({ onContinueSetup, onNotShopify, hideSetupBanner }) {
                 onMouseEnter={(e) => { e.currentTarget.style.textDecoration = "underline"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.textDecoration = "none"; }}
               >I&apos;m not on Shopify</span>
-            </div>
+            </div>}
           </div>
           <img src={asset("home-illustration.png")} alt="" style={{
             width: 180, height: "auto", flexShrink: 0, objectFit: "contain",

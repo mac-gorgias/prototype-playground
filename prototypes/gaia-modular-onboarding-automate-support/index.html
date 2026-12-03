@@ -7,14 +7,14 @@
 <script type="application/json" id="gaia-story-meta">
 {
   "mode": "modular",
-  "story": "modular-onboarding",
+  "story": "modular-onboarding@2",
   "useCases": ["automate-support", "consolidate-channels"],
   "kitVersion": "v1",
   "brand": "urbanstems",
   "startAt": null,
   "modules": ["core", "screens", "panels", "onboarding-cards"],
   "forkedFrom": "prototypes/gaia-onboarding-kit",
-  "notes": "Milestone 1: goal question → Automate support, planned from modules. Consolidate channels is a coming-soon stub defined inline in this file (the real use case lives in gaia-kit/use-cases/consolidate-channels.v1.js and isn't loaded here yet)."
+  "notes": "Milestone 1: store first (root story v2: platform + Shopify connect before the goal question; AI Agent needs Shopify, so off Shopify the goal question is skipped and the Consolidate channels stub ends on Home), then goal question → Automate support, planned from modules. Consolidate channels is a coming-soon stub defined inline in this file (the real use case lives in gaia-kit/use-cases/consolidate-channels.v1.js and isn't loaded here yet)."
 }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
@@ -25,9 +25,9 @@
 <script src="../../gaia-kit/v1/gaia-kit.onboarding-cards.js"></script>
 <script src="../../gaia-kit/v1/brands/urbanstems.js"></script>
 <!-- Modules (pin versions by filename) -->
-<script src="../../gaia-kit/modules/connect-ecommerce-platform.v1.js"></script>
+<script src="../../gaia-kit/modules/connect-ecommerce-platform.v2.js"></script>
 <script src="../../gaia-kit/modules/generate-tone-of-voice.v1.js"></script>
-<script src="../../gaia-kit/modules/connect-email.v1.js"></script>
+<script src="../../gaia-kit/modules/connect-email.v2.js"></script>
 <script src="../../gaia-kit/modules/configure-ai-agent-support.v1.js"></script>
 <!-- Use cases -->
 <script src="../../gaia-kit/use-cases/automate-support.v1.js"></script>
@@ -41,13 +41,19 @@
     title: "Consolidate channels",
     pitch: "Bring email, social and chat into one inbox.",
     modules: [],
+    // Off Shopify the goal question is skipped (AI Agent needs Shopify), so there's no going back to it: end on Home.
     ask: [
-      { type: "ai", delay: 400, text: "Consolidating channels is coming soon. For now, choose Automate support to see the full setup." },
-      { type: "goto", to: "goal" },
+      { type: "when", if: (ctx) => ctx.answers.platform === "shopify" && ctx.isDone("connect-ecommerce-platform"), then: [
+        { type: "ai", delay: 400, text: "Consolidating channels is coming soon. For now, choose Automate support to see the full setup." },
+        { type: "goto", to: "goal" },
+      ], else: [
+        { type: "ai", delay: 400, text: "Bringing your channels into one inbox is next. Please view the Consolidate channels prototype for the full flow." },
+        { type: "end", screen: "home", delay: 1200 },
+      ] },
     ],
   });
 </script>
-<script src="../../gaia-kit/stories/modular-onboarding.js"></script>
+<script src="../../gaia-kit/stories/modular-onboarding.v2.js"></script>
 </head>
 <body>
 <div id="root"></div>
