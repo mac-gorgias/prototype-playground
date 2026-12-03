@@ -78,5 +78,12 @@
     "description": "Intent-based Enablement with an email forwarding branch: support email + display name, forwarding address and video, domain verification with a copyable DNS records table, then the expandable setup recap before activation.",
     "file": "intent-enablement-email-forwarding/index.html",
     "image": "intent-enablement-email-forwarding.svg"
+  },
+  {
+    "name": "Gaia Onboarding: Consolidate Channels",
+    "author": "Mac",
+    "date": "2026-11-17",
+    "description": "Modular onboarding M1: pick Consolidate channels, then connect email, social and chat (with a live chat-widget preview), set up assignment, notifications and spam auto-close, and tour the inbox and a ticket. Automate support is a stub.",
+    "file": "gaia-modular-onboarding-consolidate-channels/index.html"
   }
 ]

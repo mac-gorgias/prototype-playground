@@ -4,7 +4,7 @@
   const { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } = React;
   const GaiaKit = window.GaiaKit;
   if (!GaiaKit || !GaiaKit.version) throw new Error("Load gaia-kit.core.js before gaia-kit.screens.js");
-  const { ACCENT, ACCENT_LIGHT, BG, CARD_BG, BORDER, TEXT, TEXT_MUTED, SURFACE, BTN_BASE, BTN_MD, BTN_SM, BTN_PRIMARY, BTN_PRIMARY_HOVER, BTN_PRIMARY_LEAVE, BTN_SECONDARY, BTN_SECONDARY_HOVER, BTN_SECONDARY_LEAVE, BTN_TERTIARY, BTN_TERTIARY_HOVER, BTN_TERTIARY_LEAVE, BTN_SECONDARY_SM, BTN_TERTIARY_SM, THREAD_TEXT_STYLE, MONO_FONT, LAYOUT, TIMING, brand, asset, AxButton, AxTag, GLOSSARY_TERMS_BASE, GlossaryTip, renderThreadText, copyToClipboard, useCopied, CopyGlyph, CheckGlyph, UserBubble, CopyChip, VideoPlaceholder, SupportLine, ChatInputBar, QuestionCard, SkillPickerCard, ConfirmationRow, ConnectCard, CONNECT_PILL_ICON_SHOPIFY, CONNECT_PILL_ICON_EMAIL, GaiaTypedLine, GaiaTypedSequence, ResearchRow, YesNoCard, ConnectStepCard, getPath, resolveValue, childLists, stepsContain, listChapters, registerStep, StoryMachine, SHOWS_AFTER_USER, devPick, cloneSteps, findChapters, compose, chaptersOf, useStickToBottom, DevMenu, FloatingChecklist, resolveComponent, CardItem, ThreadItem, waitKey, Composer, GaiaApp, EventsPanel, WelcomeIntroGate, ClosingScreenSlot, GaiaErrorBoundary, mount, defineModule, getModule, defineUseCase, getUseCase, moduleKey, goalQuestion, computePlan, moduleSteps, planSteps, PlanCard, SurfacePlaceholder } = GaiaKit;
+  const { ACCENT, ACCENT_LIGHT, BG, CARD_BG, BORDER, TEXT, TEXT_MUTED, SURFACE, BTN_BASE, BTN_MD, BTN_SM, BTN_PRIMARY, BTN_PRIMARY_HOVER, BTN_PRIMARY_LEAVE, BTN_SECONDARY, BTN_SECONDARY_HOVER, BTN_SECONDARY_LEAVE, BTN_TERTIARY, BTN_TERTIARY_HOVER, BTN_TERTIARY_LEAVE, BTN_SECONDARY_SM, BTN_TERTIARY_SM, THREAD_TEXT_STYLE, MONO_FONT, LAYOUT, TIMING, brand, asset, AxButton, AxTag, GLOSSARY_TERMS_BASE, GlossaryTip, renderThreadText, THREAD_LINK_RE, threadPlainText, renderThreadRich, copyToClipboard, useCopied, CopyGlyph, CheckGlyph, UserBubble, CopyChip, VideoPlaceholder, SupportLine, ChatInputBar, QuestionCard, SkillPickerCard, ConfirmationRow, CONNECT_STATUS_CHIP, ConnectCard, CONNECT_PILL_ICON_SHOPIFY, CONNECT_PILL_ICON_EMAIL, GaiaTypedLine, GaiaTypedSequence, ResearchRow, YesNoCard, ConnectStepCard, MULTI_SKIP, getPath, resolveValue, childLists, stepsContain, listChapters, registerStep, StoryMachine, SHOWS_AFTER_USER, devPick, cloneSteps, findChapters, compose, chaptersOf, useStickToBottom, DevMenu, FloatingChecklist, resolveComponent, CardItem, ThreadItem, waitKey, Composer, GaiaApp, EventsPanel, WelcomeIntroGate, ClosingScreenSlot, GaiaErrorBoundary, mount, defineModule, getModule, defineUseCase, getUseCase, moduleKey, isStickySidebar, OUTCOME_LABEL, phaseState, planChecklist, goalQuestion, computePlan, moduleSteps, planSteps, PlanCard, SurfacePlaceholder, SurfaceLoading, ProductSideNav } = GaiaKit;
   function SignupScreen({ onSubmit }) {
     const [email, setEmail] = useState("");
     const [website, setWebsite] = useState("");
@@ -310,7 +310,7 @@
       "Invite a teammate"
     ))));
   }
-  function HomePage({ onContinueSetup, onNotShopify, hideSetupBanner }) {
+  function HomePage({ onContinueSetup, onNotShopify, hideSetupBanner, banner }) {
     const sidebarNavItems = [
       { key: "home", label: "Home", active: true, icon: (c) => /* @__PURE__ */ React.createElement("svg", { width: "18", height: "18", viewBox: "0 0 20 20", fill: "none" }, /* @__PURE__ */ React.createElement("path", { d: "M3 10L10 3l7 7", stroke: c, strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M5 8.5V16a1 1 0 001 1h3v-4h2v4h3a1 1 0 001-1V8.5", stroke: c, strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" })) },
       { key: "inbox", label: "Inbox", icon: (c) => /* @__PURE__ */ React.createElement("svg", { width: "18", height: "18", viewBox: "0 0 20 20", fill: "none" }, /* @__PURE__ */ React.createElement("rect", { x: "3", y: "4", width: "14", height: "12", rx: "2", stroke: c, strokeWidth: "1.5" }), /* @__PURE__ */ React.createElement("path", { d: "M3 8l7 4 7-4", stroke: c, strokeWidth: "1.5", strokeLinecap: "round", strokeLinejoin: "round" })) },
@@ -460,14 +460,14 @@
       color: "#1a1a1a",
       margin: "0 0 12px 0",
       fontFamily: "'Inter', sans-serif"
-    } }, "Your setup is almost complete"), /* @__PURE__ */ React.createElement("p", { style: {
+    } }, banner && banner.title || "Your setup is almost complete"), /* @__PURE__ */ React.createElement("p", { style: {
       fontSize: 14,
       lineHeight: "22px",
       color: "#1a1a1a",
       margin: "0 0 20px 0",
       fontFamily: "'Inter', sans-serif",
       fontWeight: 400
-    } }, "Allow Gaia, your Gorgias AI assistant, to guide you through your remaining setup steps to get the most out of Gorgias. It will help you connect your first channel, integrate with your ecommerce platform, and start automating support."), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 16 } }, /* @__PURE__ */ React.createElement(
+    } }, banner && banner.body || "Allow Gaia, your Gorgias AI assistant, to guide you through your remaining setup steps to get the most out of Gorgias. It will help you connect your first channel, integrate with your ecommerce platform, and start automating support."), !(banner && banner.actions === false) && /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 16 } }, /* @__PURE__ */ React.createElement(
       "button",
       {
         onClick: onContinueSetup,

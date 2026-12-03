@@ -1,7 +1,8 @@
 /* ─── Gaia narration ───
  * GaiaTypedLine types `text` one character per `speed` ms, then renders it with glossary
  * tooltips (same as committed messages in the source prototype). `instant` skips typing. */
-function GaiaTypedLine({ text, onComplete, speed = TIMING.typeMs, instant = false, seenTerms, style }) {
+function GaiaTypedLine({ text: source, onComplete, speed = TIMING.typeMs, instant = false, seenTerms, style }) {
+  const text = threadPlainText(source); // typed without link markup; links render once complete
   const [typedText, setTypedText] = useState(instant ? text : "");
   const [complete, setComplete] = useState(instant);
   const onCompleteRef = useRef(onComplete);
@@ -41,7 +42,7 @@ function GaiaTypedLine({ text, onComplete, speed = TIMING.typeMs, instant = fals
   return (
     <div style={{ marginBottom: 16, ...style }}>
       <div style={{ ...THREAD_TEXT_STYLE, whiteSpace: "pre-wrap" }}>
-        {complete ? renderThreadText(text, seenTerms || new Set()) : typedText}
+        {complete ? renderThreadRich(source, seenTerms || new Set()) : typedText}
         {!complete && <span style={{ opacity: 0.3, animation: "pulse 1s infinite" }}>|</span>}
       </div>
     </div>

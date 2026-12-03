@@ -35,6 +35,52 @@ function defineUseCase(def) {
 function getUseCase(id) { return USE_CASES[id] || null; }
 
 const moduleKey = (planKey, mod) => planKey + "/" + mod.id;
+const isStickySidebar = (m) => !!(m.plan && m.plan.useCase && m.plan.useCase.stickySidebar && m.ui && m.ui.mode === "sidebar");
+
+/* Floating checklist items for the current plan. A use case can group modules into phases:
+ *   checklist: [{ key: "store", label: "Connect your store", modules: ["connect-ecommerce-platform"] }, …]
+ * A phase shows when any of its modules is in the plan, and is hidden again once all of them turn out
+ * not to apply ("n/a": e.g. a store platform onboarding can't connect, a locked module).
+ * Phase state, once every module in it has ended:
+ *   true      at least one win (note lists the rest, e.g. "Chat: later")
+ *   "later"   no win, at least one deferred ("I'll do it later")
+ *   "skipped" no win, all skipped
+ * Until then: false. Only wins count toward "X of N". */
+const OUTCOME_LABEL = { later: "later", skipped: "skipped" };
+function phaseState(g, m) {
+  const ids = g.inPlan.filter((id) => m.outcomes[id] !== "n/a" || m.done.has(id));
+  if (!ids.length) return null; // nothing in this phase applies → hide it
+  if (!ids.every((id) => m.finished.has(id) || m.done.has(id))) return { state: false };
+  const won = ids.filter((id) => m.done.has(id));
+  const rest = ids.filter((id) => !m.done.has(id));
+  const names = g.names || {};
+  if (won.length) {
+    const note = rest.map((id) => (names[id] || (getModule(id) || {}).checklist || id) + ": " + (OUTCOME_LABEL[m.outcomes[id]] || "skipped")).join(" · ");
+    return { state: true, note: note || null };
+  }
+  return { state: rest.some((id) => m.outcomes[id] === "later") ? "later" : "skipped" };
+}
+function planChecklist(m) {
+  if (!m.plan) return null;
+  const uc = m.plan.useCase;
+  // Modules the plan needed that already ran before it (`module` step, e.g. the store before the goal) still count.
+  const planned = (m.plan.earlier || []).concat(m.plan.modules);
+  if (uc && Array.isArray(uc.checklist)) {
+    const items = uc.checklist
+      .map((g) => ({ ...g, inPlan: (g.modules || []).filter((id) => planned.includes(id)) }))
+      .filter((g) => g.inPlan.length)
+      .map((g) => ({ g, ps: phaseState(g, m) }))
+      .filter((x) => x.ps);
+    return {
+      items: items.map(({ g, ps }) => ({ key: g.key, label: g.label, note: ps.note || null })),
+      state: Object.fromEntries(items.map(({ g, ps }) => [g.key, ps.state])),
+    };
+  }
+  return {
+    items: planned.filter((id) => m.outcomes[id] !== "n/a" || m.done.has(id)).map((id) => { const mod = getModule(id); return { key: id, label: mod.checklist || mod.name }; }),
+    state: Object.fromEntries(planned.map((id) => [id, m.done.has(id)])),
+  };
+}
 
 /* Goal question: "What do you want to get done first?" with one option per live use case. */
 function goalQuestion(useCaseIds, overrides = {}) {
@@ -72,8 +118,11 @@ function computePlan({ useCase, modules: refs }, m, ctx) {
     ordered.push(mod);
   };
   wanted.forEach(visit);
-  const remaining = ordered.filter((mod) => !m.done || !m.done.has(mod.id));
-  return { key, useCase: uc, visible: remaining.filter((x) => !x.silent), silent: remaining.filter((x) => x.silent) };
+  // Drop what the account already has, and what ran before the plan (`module` step: won, or n/a / declined there).
+  const early = (mod) => !!(m.early && m.early.has(mod.id));
+  const remaining = ordered.filter((mod) => (!m.done || !m.done.has(mod.id)) && !early(mod));
+  return { key, useCase: uc, visible: remaining.filter((x) => !x.silent), silent: remaining.filter((x) => x.silent),
+    earlier: ordered.filter((mod) => early(mod) && !mod.silent).map((mod) => mod.id) };
 }
 
 function moduleSteps(mod, key) {
@@ -108,6 +157,10 @@ EXPANDERS.usecase = (step) => {
   if (!uc) return null;
   return [{ chapter: uc.id, title: uc.title }, ...(uc.ask || []), { type: "plan", useCase: uc.id }];
 };
+EXPANDERS.module = (step) => {
+  const mod = getModule(step.id);
+  return mod ? moduleSteps(mod, "start") : null;
+};
 EXPANDERS.plan = (step) => {
   const fake = { done: null, target: null };
   const plan = computePlan(step, fake, null);
@@ -130,17 +183,34 @@ registerStep("plan", (step, m, ctx) => {
     useCase: plan.useCase,
     modules: plan.visible.map((x) => x.id),
     silent: plan.silent.map((x) => x.id),
+    earlier: plan.earlier,
   };
   m.log("plan", plan.key, plan.visible.map((x) => x.name).join(" → ") + (plan.silent.length ? "  (silent: " + plan.silent.map((x) => x.name).join(", ") + ")" : ""));
   m.enter(planSteps(plan, step, m));
   return JUMPED;
 });
 
+/* Run one module on its own, before any use-case plan: { type: "module", id: "connect-ecommerce-platform" }.
+ * Used by the root story to connect the store before the goal question (AI Agent needs Shopify).
+ * Skipped when the account already has it. Plans computed afterwards drop it (won or not), and the
+ * grouped checklist still counts it. No checklist shows while it runs (no plan yet). */
+registerStep("module", (step, m) => {
+  const mod = getModule(step.id);
+  if (!mod) { console.warn("[gaia-kit] module not loaded:", step.id); return NEXT; }
+  if (m.done.has(mod.id)) return NEXT;
+  m.early.add(mod.id);
+  m.enter(moduleSteps(mod, "start"));
+  return JUMPED;
+});
+
 registerStep("module-start", (step, m, ctx) => {
   const mod = getModule(step.module);
   m.module = mod.id;
-  m.ui = { mode: mod.ui || "full", surface: mod.surface || null };
+  // Use case option stickySidebar: once Gaia docks to the sidebar, it stays there (no full ↔ sidebar jumps).
+  const sticky = isStickySidebar(m) && (mod.ui || "full") === "full";
+  m.ui = sticky ? m.ui : { mode: mod.ui || "full", surface: mod.surface || null };
   if (mod.available && !mod.available(m.makeCtx())) {
+    m.outcomes = { ...m.outcomes, [mod.id]: "n/a" };
     m.log("locked", mod.id, mod.name);
     m.enter([...(mod.lockedSteps || []), { type: "goto", to: "__end:" + mod.id }]);
     return JUMPED;
@@ -149,7 +219,7 @@ registerStep("module-start", (step, m, ctx) => {
   return NEXT;
 });
 
-registerStep("module-end", (step, m) => { m.module = null; return NEXT; });
+registerStep("module-end", (step, m) => { if (step.module) m.finished.add(step.module); m.module = null; return NEXT; });
 
 registerStep("win", (step, m) => {
   const id = step.module || m.module;
@@ -162,10 +232,13 @@ registerStep("win", (step, m) => {
   return NEXT;
 });
 
-/* Leave the current module without a win (e.g. "I'll do it later"). */
+/* Leave the current module without a win.
+ * outcome: "later" (deferred: "I'll do it later", sent to a developer), "skipped" (default: declined),
+ * or "n/a" (can't be done from onboarding: hidden from the checklist, as if it was never planned). */
 registerStep("exit-module", (step, m) => {
   const id = step.module || m.module;
-  m.log("exit", id, step.reason || "no win");
+  if (id) m.outcomes = { ...m.outcomes, [id]: step.outcome || "skipped" };
+  m.log("exit", id, (step.reason || "no win") + " (" + (step.outcome || "skipped") + ")");
   return m.goto("__end:" + id) ? JUMPED : NEXT;
 });
 
@@ -224,7 +297,8 @@ registerStep("surface", (step, m, ctx) => {
  * (Leaving mid-flow is "Finish later" in the top bar; there's no per-module skip.) */
 registerStep("next-action", (step, m, ctx) => {
   m.module = null;
-  m.ui = { mode: "full", surface: null };
+  m.planComplete = true;
+  if (!isStickySidebar(m)) m.ui = { mode: "full", surface: null };
   const plan = m.plan || { modules: [] };
   const steps = [];
   if (plan.useCase && plan.useCase.next) {

@@ -1,4 +1,5 @@
-function ConfirmationRow({ label, compact }) {
+/* link: { label, url } → opens in a new tab, after the label (e.g. "View on urbanstems.com ↗"). */
+function ConfirmationRow({ label, link, compact }) {
   return (
     <div style={{
       display: "flex", flexDirection: "column", alignItems: "flex-start",
@@ -16,12 +17,57 @@ function ConfirmationRow({ label, compact }) {
         <span style={{ fontSize: 13, color: TEXT_MUTED, whiteSpace: "nowrap" }}>
           {label}
         </span>
+        {link && link.url && (
+          <a href={link.url} target="_blank" rel="noopener noreferrer"
+            style={{ fontSize: 13, color: ACCENT, textDecoration: "none", whiteSpace: "nowrap" }}>
+            {link.label || "Open"} ↗
+          </a>
+        )}
       </div>
     </div>
   );
 }
 
-function ConnectCard({ pillLabel, pillIcon, heading, body, primaryLabel, onPrimary, secondaryLabel, onSecondary }) {
+/* artifact: the artifact-card look (12px radius, small black primary, tertiary secondary) with a status chip in place of
+ * the buttons once the merchant connects: status "connecting" (spinner) | "connected" (check). */
+const CONNECT_STATUS_CHIP = {
+  display: "inline-flex", alignItems: "center", gap: 8, height: 32, padding: "0 12px", borderRadius: 8, boxSizing: "border-box",
+  border: "1px solid #DDDFE3", background: "#fff", fontSize: 14, fontWeight: 500, color: "#1E242E", animation: "fadeIn .2s ease both",
+};
+function ConnectCard({ pillLabel, pillIcon, heading, body, primaryLabel, onPrimary, secondaryLabel, onSecondary, artifact, status }) {
+  if (artifact) return (
+    <div style={{
+      border: "1px solid rgba(0,0,0,0.08)", boxShadow: "0px 2px 20px 0px rgba(0,0,0,0.04)",
+      borderRadius: 12, background: "#fff", padding: 16, display: "flex", flexDirection: "column", gap: 14,
+      fontFamily: "'Inter', sans-serif", animation: "fadeInUp .4s cubic-bezier(.16,1,.3,1) both",
+    }}>
+      <AxTag leadingSlot={pillIcon} style={{ alignSelf: "flex-start", padding: "6px 10px 6px 8px" }}>{pillLabel}</AxTag>
+      <div>
+        <div style={{ fontSize: 16, fontWeight: 600, color: "#1E242E", lineHeight: 1.35 }}>{heading}</div>
+        <div style={{ fontSize: 14, color: "#5C6370", lineHeight: "21px", marginTop: 4 }}>{body}</div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {status === "connecting" && (
+          <span style={CONNECT_STATUS_CHIP}>
+            <span style={{ width: 13, height: 13, borderRadius: "50%", border: "2px solid #E4E6EA", borderTopColor: "#1E242E", animation: "spin .8s linear infinite", boxSizing: "border-box" }} />
+            Connecting
+          </span>
+        )}
+        {status === "connected" && (
+          <span style={CONNECT_STATUS_CHIP}>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.2 3L13 4.5" stroke="#1E242E" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Connected
+          </span>
+        )}
+        {!status && (
+          <React.Fragment>
+            <AxButton variant="primary" onClick={onPrimary} style={{ height: 28, padding: "0 10px", fontSize: 13, fontWeight: 600 }}>{primaryLabel}</AxButton>
+            {secondaryLabel && <AxButton variant="tertiary" onClick={onSecondary} style={{ height: 28, padding: "0 10px", fontSize: 13, fontWeight: 600 }}>{secondaryLabel}</AxButton>}
+          </React.Fragment>
+        )}
+      </div>
+    </div>
+  );
   return (
     <div style={{
       border: "1px solid rgba(0,0,0,0.08)",
@@ -42,7 +88,7 @@ function ConnectCard({ pillLabel, pillIcon, heading, body, primaryLabel, onPrima
 
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 20 }}>
         <AxButton variant="primary" onClick={onPrimary}>{primaryLabel}</AxButton>
-        <AxButton variant="secondary" onClick={onSecondary}>{secondaryLabel}</AxButton>
+        {secondaryLabel && <AxButton variant="secondary" onClick={onSecondary}>{secondaryLabel}</AxButton>}
       </div>
     </div>
   );

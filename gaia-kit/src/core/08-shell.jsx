@@ -91,16 +91,17 @@ function DevMenu({ chapters, onJump, extra }) {
 }
 
 /* ─── Floating setup checklist (bottom-left) ─── */
-function FloatingChecklist({ items, checklist, title = "Get started" }) {
+function FloatingChecklist({ items, checklist, title = "Get started", inline = false }) {
   const [expanded, setExpanded] = useState(true);
-  const completedCount = items.filter((item) => checklist[item.key]).length;
+  // State per item: true (done), "later" / "skipped" (ended without a win), falsy (to do). Only done counts.
+  const completedCount = items.filter((item) => checklist[item.key] === true).length;
   const total = items.length;
   const radius = 7;
   const circumference = 2 * Math.PI * radius;
   const dashLength = (completedCount / total) * circumference;
   const allDone = completedCount === total;
   return (
-    <div className="floating-checklist" style={{ position: "fixed", bottom: 40, left: 40, zIndex: 900, width: LAYOUT.checklistWidth }}>
+    <div className="floating-checklist" style={inline ? { width: "100%" } : { position: "fixed", bottom: 40, left: 40, zIndex: 900, width: LAYOUT.checklistWidth }}>
       <div style={{
         background: "#ffffff", border: "1px solid #EBECEF", borderRadius: 14,
         boxShadow: "0 1px 2px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.06)", overflow: "hidden",
@@ -133,13 +134,25 @@ function FloatingChecklist({ items, checklist, title = "Get started" }) {
         }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "14px 16px 16px" }}>
             {items.map((item) => {
-              const checked = checklist[item.key];
+              const st = checklist[item.key];
+              const checked = st === true;
+              const parked = st === "later" || st === "skipped";
               return (
-                <div key={item.key} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}>
-                    {checked ? <React.Fragment><circle cx="8" cy="8" r="7" fill="#7E55F6" /><path d="M5 8.2l2 2 4-4.4" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></React.Fragment> : <circle cx="8" cy="8" r="7" fill="none" stroke="#C4C7CD" strokeWidth="1.4" />}
+                <div key={item.key} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0, marginTop: 2 }}>
+                    {checked
+                      ? <React.Fragment><circle cx="8" cy="8" r="7" fill="#7E55F6" /><path d="M5 8.2l2 2 4-4.4" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></React.Fragment>
+                      : parked
+                        ? <React.Fragment><circle cx="8" cy="8" r="7" fill="none" stroke="#C4C7CD" strokeWidth="1.4" strokeDasharray="2.6 2.2" /><path d="M5.5 8h5" stroke="#8A8A8A" strokeWidth="1.4" strokeLinecap="round" /></React.Fragment>
+                        : <circle cx="8" cy="8" r="7" fill="none" stroke="#C4C7CD" strokeWidth="1.4" />}
                   </svg>
-                  <span style={{ fontSize: 13, fontWeight: 400, lineHeight: 1.4, fontFamily: "'Inter', sans-serif", color: checked ? "#8A8A8A" : "#1E242E", textDecoration: checked ? "line-through" : "none" }}>{item.label}</span>
+                  <div style={{ flex: 1, minWidth: 0, fontFamily: "'Inter', sans-serif" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ flex: 1, fontSize: 13, fontWeight: 400, lineHeight: 1.4, color: checked || parked ? "#8A8A8A" : "#1E242E", textDecoration: checked ? "line-through" : "none" }}>{item.label}</span>
+                      {parked && <span style={{ fontSize: 11, lineHeight: "16px", padding: "0 6px", borderRadius: 4, background: "#F4F5F7", color: "#5C6370", whiteSpace: "nowrap" }}>{st === "later" ? "Later" : "Skipped"}</span>}
+                    </div>
+                    {item.note && <div style={{ fontSize: 12, lineHeight: 1.4, color: "#8A8A8A", marginTop: 2 }}>{item.note}</div>}
+                  </div>
                 </div>
               );
             })}
@@ -182,7 +195,7 @@ function ThreadItem({ item, m, seenTerms }) {
     case "user":
       return <UserBubble text={item.text} />;
     case "confirm":
-      return <ConfirmationRow label={item.label} compact={item.compact} />;
+      return <ConfirmationRow label={item.label} link={item.link} compact={item.compact} />;
     case "research":
       return <ResearchRow sources={item.sources} summary={item.summary} instant={item.instant} onDone={item.onDone} done={item.controlled ? !!item.done : undefined} />;
     case "card":
@@ -203,6 +216,8 @@ function ThreadItem({ item, m, seenTerms }) {
           secondaryLabel={resolveValue(s.secondaryLabel, ctx)}
           onSecondary={s.onSecondary ? () => m.connectSecondary(item) : undefined}
           onConnected={() => m.finishConnect(item)}
+          inline={!!s.inline}
+          connected={!!item.connected}
         />
       );
     }
@@ -305,6 +320,8 @@ function Composer({ m, story }) {
         freeformValue={freeform}
         onFreeformChange={setFreeform}
         onFreeformSubmit={confirm}
+        skipLabel={step.skipLabel ? resolveValue(step.skipLabel, ctx) : null}
+        onSkip={step.skipLabel ? () => m.respond(MULTI_SKIP) : null}
       />
     );
   }
@@ -314,6 +331,16 @@ function Composer({ m, story }) {
       placeholder: resolveValue(w.step.placeholder, ctx) || "Type your answer...",
       isThinking: false,
       onSubmit: (t) => m.respond(t),
+    });
+  }
+
+  // An open artifact card can take typed changes: step.onChat(ctx, text) applies them and returns Gaia's reply.
+  if (w.kind === "card" && w.item && w.item.step.onChat && !w.hold) {
+    const step = w.item.step;
+    return chatBar({
+      placeholder: resolveValue(step.chatPlaceholder, ctx) || "Ask for a change...",
+      isThinking: false,
+      onSubmit: (t) => m.freeChat(t, step.onChat(ctx, t) || "Got it.", TIMING.freeChatReplyMs),
     });
   }
 
@@ -342,6 +369,13 @@ function GaiaApp({ story, brand: brandData, startAt, scenario }) {
   useEffect(() => {
     if (startAt) m.jump(startAt); else m.run();
     return () => m.dispose();
+  }, []);
+  // Ended in the product shell: ⌘G / Ctrl+G opens or collapses Gaia.
+  const toggleGaia = () => { if (m.ui && m.ui.collapsible) { m.ui = { ...m.ui, collapsed: !m.ui.collapsed }; m.emit(); } };
+  useEffect(() => {
+    const onKey = (e) => { if ((e.metaKey || e.ctrlKey) && (e.key === "g" || e.key === "G") && m.ui && m.ui.collapsible) { e.preventDefault(); toggleGaia(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const jump = (key) => { scroll.reset(); m.jump(key); };
@@ -380,6 +414,7 @@ function GaiaApp({ story, brand: brandData, startAt, scenario }) {
           onContinueSetup={() => { scroll.reset(); m.continueFromHome(); }}
           onNotShopify={() => { scroll.reset(); if (notShopify) m.overlayAction(notShopify); else m.continueFromHome(); }}
           hideSetupBanner={props.hideSetupBanner != null ? props.hideSetupBanner : !!resolveValue(homeConfig.hideSetupBanner, ctx)}
+          banner={m.planComplete && m.plan && m.plan.useCase && m.plan.useCase.home ? resolveValue(m.plan.useCase.home, ctx) : null}
         />
       </div>
     );
@@ -391,14 +426,22 @@ function GaiaApp({ story, brand: brandData, startAt, scenario }) {
   const introShowing = m.screen && m.screen.name === "intro";
   const closingShown = m.overlay && m.overlay.name === "closing";
   const seenTerms = new Set();
-  const planItems = m.plan ? m.plan.modules.map((id) => { const mod = getModule(id); return { key: id, label: mod.checklist || mod.name }; }) : null;
+  const planList = planChecklist(m);
+  const planItems = planList ? planList.items : null;
   const checklistItems = planItems || story.checklist || [];
-  const checklistState = planItems ? Object.fromEntries(m.plan.modules.map((id) => [id, m.done.has(id)])) : m.checklist;
-  const showChecklist = checklistItems.length > 0 && !introShowing && !closingShown && !panel
-    && (planItems ? true : (story.showChecklist ? story.showChecklist(ctx) : true));
+  const checklistState = planList ? planList.state : m.checklist;
   const sidebar = m.ui && m.ui.mode === "sidebar" && !introShowing && !closingShown;
+  const gaiaCollapsed = sidebar && !!m.ui.collapsed;
+  const hasChecklist = checklistItems.length > 0 && !introShowing && !closingShown
+    && (planItems ? true : (story.showChecklist ? story.showChecklist(ctx) : true));
+  // Sidebar mode nests the checklist in the product's left nav instead of floating over the content.
+  const showChecklist = hasChecklist && !panel && !sidebar;
+  const checklistTitle = (m.plan && m.plan.useCase && m.plan.useCase.title) || story.checklistTitle;
   const vw = typeof window !== "undefined" ? window.innerWidth : 1440;
   const PanelComponent = panel ? GaiaKit[{ preview: "PreviewPanel", edit: "EditPanel" }[panel.name] || panel.name] : null;
+  // A dock (e.g. the chat launcher) shows while its panel is closed or closing; clicking it reopens the panel.
+  const dockPanelOpen = m.dock && panel && !panel.closing && panel.name === m.dock.panel;
+  const DockComponent = m.dock && !dockPanelOpen && !closingShown && !introShowing ? GaiaKit[m.dock.component] : null;
 
   return (
     <div style={{ width: "100vw", height: "100vh", display: "flex", background: "#fafafa", overflow: "hidden" }}>
@@ -413,19 +456,33 @@ function GaiaApp({ story, brand: brandData, startAt, scenario }) {
         marginTop: LAYOUT.contentInset, marginBottom: LAYOUT.contentInset, marginLeft: sidebar ? LAYOUT.contentInset : 0,
         opacity: sidebar ? 1 : 0, transition: "flex-grow .45s cubic-bezier(.16,1,.3,1), opacity .3s ease, margin .45s ease",
       }}>
-        {sidebar && <SurfacePlaceholder surface={m.ui.surface} />}
+        {sidebar && m.ui.surface && m.ui.surface.loading && <SurfaceLoading label={m.ui.surface.loading} />}
+        {sidebar && !(m.ui.surface && m.ui.surface.loading) && (
+          <div style={{ position: "absolute", inset: 0, display: "flex", animation: "fadeIn .35s ease both" }}>
+            <ProductSideNav
+              views={m.answers.views || []}
+              highlight={m.ui.surface && m.ui.surface.highlight}
+              checklist={hasChecklist && !m.ui.collapsible ? <FloatingChecklist key={m.plan ? m.plan.key : "story"} inline items={checklistItems} checklist={checklistState} title={checklistTitle} /> : null}
+              onAskGaia={m.ui.collapsible ? toggleGaia : null}
+              gaiaOpen={!gaiaCollapsed}
+            />
+            <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
+              <SurfacePlaceholder surface={m.ui.surface} />
+            </div>
+          </div>
+        )}
       </div>
 
       <div
-        onClick={() => { if (panel && !panel.closing) m.closePanel(); }}
+        onClick={() => { if (panel && !panel.closing && panel.name !== m.pinnedPanel) m.closePanel(); }}
         style={{
-          flex: 1, maxWidth: sidebar ? LAYOUT.gaiaSidebarWidth : vw,
+          flex: 1, minWidth: 0, maxWidth: gaiaCollapsed ? 0 : sidebar ? LAYOUT.gaiaSidebarWidth : vw,
           display: "flex", flexDirection: "column", overflow: "hidden",
           background: "#ffffff", borderRadius: LAYOUT.contentRadius,
-          marginTop: LAYOUT.contentInset, marginBottom: LAYOUT.contentInset, marginLeft: sidebar ? LAYOUT.sidebarGap : LAYOUT.contentInset,
-          marginRight: contentRightMargin,
-          transition: "margin-right .2s ease, max-width .45s cubic-bezier(.16,1,.3,1), margin-left .45s ease",
-          border: LAYOUT.contentBorder,
+          marginTop: LAYOUT.contentInset, marginBottom: LAYOUT.contentInset, marginLeft: gaiaCollapsed ? 0 : sidebar ? LAYOUT.sidebarGap : LAYOUT.contentInset,
+          marginRight: contentRightMargin, opacity: gaiaCollapsed ? 0 : 1,
+          transition: "margin-right .2s ease, max-width .45s cubic-bezier(.16,1,.3,1), margin-left .45s ease, opacity .25s ease",
+          border: gaiaCollapsed ? "none" : LAYOUT.contentBorder,
           position: "relative",
         }}
       >
@@ -433,7 +490,14 @@ function GaiaApp({ story, brand: brandData, startAt, scenario }) {
           <WelcomeIntroGate onDone={() => m.finishScreen()} />
         )}
 
-        {!introShowing && !closingShown && hasHome && story.finishLater !== false && (
+        {/* Ended in the product shell: collapse Gaia back into the left nav. */}
+        {sidebar && m.ui.collapsible && !gaiaCollapsed && (
+          <div role="button" aria-label="Collapse Gaia" onClick={toggleGaia}
+            style={{ position: "absolute", top: 16, right: 16, zIndex: 4, width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", background: "rgba(255,255,255,0.85)" }}>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 3l8 8M11 3l-8 8" stroke={TEXT_MUTED} strokeWidth="1.5" strokeLinecap="round" /></svg>
+          </div>
+        )}
+        {!introShowing && !closingShown && hasHome && story.finishLater !== false && !(m.ui && m.ui.collapsible) && (
           <div
             onClick={() => m.showHome({ resume: null })}
             style={{
@@ -451,7 +515,7 @@ function GaiaApp({ story, brand: brandData, startAt, scenario }) {
 
         <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
           <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: LAYOUT.fadeHeight, background: "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.72) 100%)", zIndex: 2, pointerEvents: "none" }} />
-          <div {...scroll.scrollerProps} style={{ height: "100%", overflowY: "auto", overflowAnchor: "none", padding: LAYOUT.threadPadding }}>
+          <div {...scroll.scrollerProps} style={{ height: "100%", overflowY: "auto", overflowX: "hidden", overflowAnchor: "none", padding: LAYOUT.threadPadding }}>
             <div ref={scroll.contentRef} style={{ maxWidth: LAYOUT.threadMaxWidth, margin: "0 auto", padding: "0 " + LAYOUT.columnPadX + "px" }}>
               {m.items.map((item) => <ThreadItem key={item.id} item={item} m={m} seenTerms={seenTerms} />)}
             </div>
@@ -471,7 +535,13 @@ function GaiaApp({ story, brand: brandData, startAt, scenario }) {
         )}
       </div>
 
-      {showChecklist && <FloatingChecklist key={m.plan ? m.plan.key : "story"} items={checklistItems} checklist={checklistState} title={(m.plan && m.plan.useCase && m.plan.useCase.title) || story.checklistTitle} />}
+      {showChecklist && <FloatingChecklist key={m.plan ? m.plan.key : "story"} items={checklistItems} checklist={checklistState} title={checklistTitle} />}
+
+      {DockComponent && (
+        <div key={"dock:" + m.dock.component} style={{ position: "fixed", right: 40, bottom: 40, zIndex: 900, animation: "fadeInUp .3s cubic-bezier(.16,1,.3,1) both" }}>
+          <DockComponent {...(m.panelProps[m.dock.panel] || {})} onOpen={() => m.reopenDock()} />
+        </div>
+      )}
 
       {panel && PanelComponent && (
         <PanelComponent

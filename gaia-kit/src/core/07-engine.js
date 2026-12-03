@@ -7,6 +7,7 @@
 const NEXT = 0;    // step finished synchronously → move to the following step
 const WAIT = 1;    // something async (typing, timer, user input) will call advance()/respond()
 const JUMPED = 2;  // the handler already moved the cursor (entered a frame or goto)
+const MULTI_SKIP = "__gaia_multi_skip__"; // respond() value from a multi step's skip button (step.skipLabel)
 
 function getPath(obj, path) {
   return path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
@@ -88,6 +89,9 @@ class StoryMachine {
     this.screen = null;
     this.overlay = null;
     this.panel = null;
+    this.pinnedPanel = null;               // panel name a click outside must not close (panel step pinned: true)
+    this.panelProps = {}; // last props per panel name (a dock reopens its panel as it was)
+    this.dock = null;     // { component, panel }: shown on screen while its panel is closed
     this.chapter = null;
     this.stack = [{ steps: this.steps, i: 0 }];
     this.delayPassed = false;
@@ -99,6 +103,10 @@ class StoryMachine {
     // Modular onboarding state (see 09-modular.js)
     const sc = this.scenario || {};
     this.done = new Set(sc.done || []);   // modules done on the account
+    this.finished = new Set(sc.done || []); // modules whose steps ended (win or exit) — grouped checklist
+    this.outcomes = {};                     // module id → "later" | "skipped" | "n/a" when it ended without a win
+    this.early = new Set();                 // modules run before any use-case plan (`module` step, e.g. store before the goal)
+    this.planComplete = false;              // the plan reached its next action (every module ended)
     Object.assign(this.answers, sc.answers || {});
     this.plan = null;
     this.module = null;
@@ -125,6 +133,7 @@ class StoryMachine {
       instant: m.instant,
       module: m.module,
       isDone: (id) => m.done.has(id),
+      outcome: (id) => (m.done.has(id) ? "done" : m.outcomes[id] || null),
       plan: {
         useCase: m.plan && m.plan.useCase ? m.plan.useCase.id : null,
         modules: m.plan ? m.plan.modules : [],
@@ -265,9 +274,12 @@ class StoryMachine {
       const then = freeText != null ? (step.freeform && step.freeform.then) : (opt && opt.then);
       if (then) this.enter(then); else this.frameAdvance();
     } else if (w.kind === "multi") {
-      const keys = Object.keys(w.toggles).filter((k) => w.toggles[k]);
+      // step.skipLabel adds a skip button: nothing selected, the label as the merchant's reply.
+      const skipped = value === MULTI_SKIP;
+      const keys = skipped ? [] : Object.keys(w.toggles).filter((k) => w.toggles[k]);
       if (step.id) this.answers[step.id] = keys;
-      if (step.reply) this.push({ kind: "user", text: resolveValue(step.reply, this.makeCtx()), tag: step.tag });
+      if (skipped) this.push({ kind: "user", text: resolveValue(step.skipLabel, this.makeCtx()), tag: step.tag });
+      else if (step.reply) this.push({ kind: "user", text: resolveValue(step.reply, this.makeCtx()), tag: step.tag });
       this.waiting = null;
       this.frameAdvance();
     } else if (w.kind === "input") {
@@ -305,9 +317,10 @@ class StoryMachine {
 
   finishConnect(item, { run = true } = {}) {
     const step = item.step;
-    this.removeItem(item);
+    // inline: the card stays in the thread and shows "Connected" itself, instead of a confirmation row (Mac, 2026-12-03).
+    if (step.inline) { item.connected = true; } else this.removeItem(item);
     this.waiting = null;
-    if (step.connectedLabel) this.push({ kind: "confirm", label: resolveValue(step.connectedLabel, this.makeCtx()), tag: step.tag });
+    if (step.connectedLabel && !step.inline) this.push({ kind: "confirm", label: resolveValue(step.connectedLabel, this.makeCtx()), tag: step.tag });
     if (step.complete) this.complete(step.complete);
     if (step.then) this.enter(step.then); else this.frameAdvance();
     if (run) this.run();
@@ -326,8 +339,10 @@ class StoryMachine {
   openPanel(name, props) {
     this.prevPanel = this.panel && !this.panel.closing ? this.panel.name : null;
     this.panel = { name, props: props || {}, closing: false };
+    this.panelProps[name] = this.panel.props;
     this.emit();
   }
+  reopenDock() { if (this.dock) this.openPanel(this.dock.panel, this.panelProps[this.dock.panel] || {}); }
   closePanel() {
     if (!this.panel || this.panel.closing) return;
     this.panel = { ...this.panel, closing: true };
@@ -382,7 +397,7 @@ registerStep("ai", (step, m, ctx) => {
 });
 
 registerStep("user", (step, m, ctx) => { m.push({ kind: "user", text: resolveValue(step.text, ctx), tag: step.tag }); return NEXT; });
-registerStep("confirm", (step, m, ctx) => { m.push({ kind: "confirm", label: resolveValue(step.label, ctx), compact: step.compact, tag: step.tag }); return NEXT; });
+registerStep("confirm", (step, m, ctx) => { m.push({ kind: "confirm", label: resolveValue(step.label, ctx), link: resolveValue(step.link, ctx) || null, compact: step.compact, tag: step.tag }); return NEXT; });
 registerStep("checklist", (step, m) => { m.complete(step.complete); return NEXT; });
 registerStep("set", (step, m, ctx) => { Object.assign(m.answers, resolveValue(step.values, ctx) || {}); return NEXT; });
 registerStep("do", (step, m, ctx) => { const before = m.jumpCount; step.run(ctx); return m.jumpCount !== before ? JUMPED : NEXT; });
@@ -521,9 +536,19 @@ registerStep("branch", branchHandler((step, m, ctx) => {
 registerStep("when", branchHandler((step, m, ctx) => (step.if(ctx) ? step.then : step.else)));
 registerStep("group", (step, m) => { m.enter(step.steps); return JUMPED; });
 
+// pinned: true → a click outside doesn't close this panel (it stays open while the module works with it, e.g. the
+// chat preview during the chat install). Closing it with { type: "panel" } clears the pin.
 registerStep("panel", (step, m, ctx) => {
-  if (step.open) m.openPanel(step.open, resolveValue(step.props, ctx));
-  else m.closePanel();
+  if (step.open) { m.openPanel(step.open, resolveValue(step.props, ctx)); m.pinnedPanel = step.pinned ? step.open : null; }
+  else { m.pinnedPanel = null; m.closePanel(); }
+  return NEXT;
+});
+
+// { type: "dock", component, panel }: keep a component on screen (e.g. a chat launcher) while `panel` is
+// closed; clicking it reopens the panel with its last props. { type: "dock" } removes it.
+registerStep("dock", (step, m) => {
+  m.dock = step.component ? { component: step.component, panel: step.panel } : null;
+  m.emit();
   return NEXT;
 });
 
@@ -542,6 +567,8 @@ registerStep("end", (step, m, ctx) => {
   m.stopInstant();
   const props = resolveValue(step.props, ctx) || {};
   if (step.screen === "home") m.overlay = { name: "home", props, resume: step.resume, step };
+  // "shell": end in the product (sidebar mode) with Gaia collapsed into an "Ask Gaia" entry in the left nav.
+  else if (step.screen === "shell") m.ui = { mode: "sidebar", surface: resolveValue(step.surface, ctx) || (m.ui && m.ui.surface) || null, collapsed: true, collapsible: true };
   else if (step.screen === "closing") m.overlay = { name: "closing", props, step };
   m.waiting = { kind: "end" };
   return WAIT;

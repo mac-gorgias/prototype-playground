@@ -191,7 +191,7 @@ function QuestionCard({ title, subtitle, options, onSelect, onClose, freeformVal
   );
 }
 
-function SkillPickerCard({ toggles, onToggle, onConfirm, onClose, freeformValue, onFreeformChange, onFreeformSubmit, frozen, options, disabledKeys, title = "Which skills would you like to enable?", hideFreeform = false, confirmLabel = null }) {
+function SkillPickerCard({ toggles, onToggle, onConfirm, onClose, freeformValue, onFreeformChange, onFreeformSubmit, frozen, options, disabledKeys, title = "Which skills would you like to enable?", hideFreeform = false, confirmLabel = null, skipLabel = null, onSkip = null }) {
   const pickerOptions = options || [];
   const selectedCount = Object.values(toggles).filter(Boolean).length;
   const hasSelection = selectedCount > 0;
@@ -290,6 +290,14 @@ function SkillPickerCard({ toggles, onToggle, onConfirm, onClose, freeformValue,
         <span style={{ fontSize: 13, color: "#8992A0", fontFamily: "'Inter', sans-serif" }}>
           {selectedCount > 0 ? selectedCount + " selected" : "None selected"}
         </span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {/* Optional skip (step.skipLabel): moves on with nothing selected. */}
+        {onSkip && (
+          <button onClick={() => { if (!frozen) onSkip(); }} disabled={frozen} style={{
+            height: 32, borderRadius: 8, border: "none", background: "transparent", padding: "0 12px",
+            cursor: frozen ? "default" : "pointer", color: "#1E242E", fontSize: 13, fontWeight: 600, fontFamily: "'Inter', sans-serif",
+          }}>{skipLabel || "Skip"}</button>
+        )}
         <button
           onClick={handleSubmit}
           disabled={frozen || !hasSelection}
@@ -306,6 +314,7 @@ function SkillPickerCard({ toggles, onToggle, onConfirm, onClose, freeformValue,
             <path d="M7.193 8.807l3.09-3.09M13.443 3.832l-2.608 8.476c-.234.759-.35 1.14-.55 1.265a.667.667 0 01-.581.049c-.22-.091-.398-.447-.753-1.158l-1.652-3.303a1.335 1.335 0 00-.122-.218.668.668 0 00-.115-.116 1.34 1.34 0 00-.227-.119L3.536 7.052c-.71-.355-.89-.533-.98-.753a.667.667 0 01.048-.582c.126-.201.506-.318 1.265-.552l8.475-2.608c.597-.183.896-.275 1.098-.201a.667.667 0 01.379.379c.074.201-.018.501-.201 1.097z" stroke="white" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>}
         </button>
+        </div>
       </div>
     </div>
   );

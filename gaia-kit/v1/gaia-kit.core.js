@@ -237,6 +237,8 @@
     checklistWidth: 280,
     stickToBottomThreshold: 80,
     // px from bottom that still counts as "following" the thread
+    productNavWidth: 240,
+    // product left nav in sidebar mode (holds the onboarding checklist)
     gaiaSidebarWidth: 420,
     // Gaia docked as a sidebar (UI mode "sidebar")
     sidebarGap: 12
@@ -385,6 +387,25 @@
       cursor = m.end;
     });
     if (cursor < text.length) out.push(/* @__PURE__ */ React.createElement(React.Fragment, { key: "tend" }, text.slice(cursor)));
+    return /* @__PURE__ */ React.createElement(React.Fragment, null, out);
+  }
+  const THREAD_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  function threadPlainText(text) {
+    return typeof text === "string" ? text.replace(THREAD_LINK_RE, "$1") : text;
+  }
+  function renderThreadRich(text, seenTerms) {
+    if (typeof text !== "string" || !THREAD_LINK_RE.test(text)) return renderThreadText(text, seenTerms);
+    THREAD_LINK_RE.lastIndex = 0;
+    const out = [];
+    let cursor = 0, m, i = 0;
+    while (m = THREAD_LINK_RE.exec(text)) {
+      if (m.index > cursor) out.push(/* @__PURE__ */ React.createElement(React.Fragment, { key: "t" + i }, renderThreadText(text.slice(cursor, m.index), seenTerms)));
+      out.push(/* @__PURE__ */ React.createElement("a", { key: "a" + i, href: m[2], target: "_blank", rel: "noopener noreferrer", style: { color: ACCENT, textDecoration: "none" } }, m[1], " \u2197"));
+      cursor = m.index + m[0].length;
+      i++;
+    }
+    THREAD_LINK_RE.lastIndex = 0;
+    if (cursor < text.length) out.push(/* @__PURE__ */ React.createElement(React.Fragment, { key: "tend" }, renderThreadText(text.slice(cursor), seenTerms)));
     return /* @__PURE__ */ React.createElement(React.Fragment, null, out);
   }
   async function copyToClipboard(text) {
@@ -701,7 +722,7 @@
       fontFamily: "'Inter', sans-serif"
     } }, "Skip")));
   }
-  function SkillPickerCard({ toggles, onToggle, onConfirm, onClose, freeformValue, onFreeformChange, onFreeformSubmit, frozen, options, disabledKeys, title = "Which skills would you like to enable?", hideFreeform = false, confirmLabel = null }) {
+  function SkillPickerCard({ toggles, onToggle, onConfirm, onClose, freeformValue, onFreeformChange, onFreeformSubmit, frozen, options, disabledKeys, title = "Which skills would you like to enable?", hideFreeform = false, confirmLabel = null, skipLabel = null, onSkip = null }) {
     const pickerOptions = options || [];
     const selectedCount = Object.values(toggles).filter(Boolean).length;
     const hasSelection = selectedCount > 0;
@@ -817,7 +838,20 @@
       alignItems: "center",
       justifyContent: "space-between",
       borderTop: "1px solid " + BORDER
-    } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "#8992A0", fontFamily: "'Inter', sans-serif" } }, selectedCount > 0 ? selectedCount + " selected" : "None selected"), /* @__PURE__ */ React.createElement(
+    } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: "#8992A0", fontFamily: "'Inter', sans-serif" } }, selectedCount > 0 ? selectedCount + " selected" : "None selected"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, onSkip && /* @__PURE__ */ React.createElement("button", { onClick: () => {
+      if (!frozen) onSkip();
+    }, disabled: frozen, style: {
+      height: 32,
+      borderRadius: 8,
+      border: "none",
+      background: "transparent",
+      padding: "0 12px",
+      cursor: frozen ? "default" : "pointer",
+      color: "#1E242E",
+      fontSize: 13,
+      fontWeight: 600,
+      fontFamily: "'Inter', sans-serif"
+    } }, skipLabel || "Skip"), /* @__PURE__ */ React.createElement(
       "button",
       {
         onClick: handleSubmit,
@@ -842,9 +876,9 @@
         }
       },
       confirmLabel || /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none" }, /* @__PURE__ */ React.createElement("path", { d: "M7.193 8.807l3.09-3.09M13.443 3.832l-2.608 8.476c-.234.759-.35 1.14-.55 1.265a.667.667 0 01-.581.049c-.22-.091-.398-.447-.753-1.158l-1.652-3.303a1.335 1.335 0 00-.122-.218.668.668 0 00-.115-.116 1.34 1.34 0 00-.227-.119L3.536 7.052c-.71-.355-.89-.533-.98-.753a.667.667 0 01.048-.582c.126-.201.506-.318 1.265-.552l8.475-2.608c.597-.183.896-.275 1.098-.201a.667.667 0 01.379.379c.074.201-.018.501-.201 1.097z", stroke: "white", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" }))
-    )));
+    ))));
   }
-  function ConfirmationRow({ label, compact }) {
+  function ConfirmationRow({ label, link, compact }) {
     return /* @__PURE__ */ React.createElement("div", { style: {
       display: "flex",
       flexDirection: "column",
@@ -856,9 +890,46 @@
       alignItems: "center",
       gap: 8,
       padding: compact ? "4px 0" : "8px 0"
-    } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", style: { flexShrink: 0 } }, /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "7", fill: SURFACE }), /* @__PURE__ */ React.createElement("path", { d: "M5 8.5l2 2 4-4", stroke: TEXT_MUTED, strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" })), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: TEXT_MUTED, whiteSpace: "nowrap" } }, label)));
+    } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", style: { flexShrink: 0 } }, /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "7", fill: SURFACE }), /* @__PURE__ */ React.createElement("path", { d: "M5 8.5l2 2 4-4", stroke: TEXT_MUTED, strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" })), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: TEXT_MUTED, whiteSpace: "nowrap" } }, label), link && link.url && /* @__PURE__ */ React.createElement(
+      "a",
+      {
+        href: link.url,
+        target: "_blank",
+        rel: "noopener noreferrer",
+        style: { fontSize: 13, color: ACCENT, textDecoration: "none", whiteSpace: "nowrap" }
+      },
+      link.label || "Open",
+      " \u2197"
+    )));
   }
-  function ConnectCard({ pillLabel, pillIcon, heading, body, primaryLabel, onPrimary, secondaryLabel, onSecondary }) {
+  const CONNECT_STATUS_CHIP = {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    height: 32,
+    padding: "0 12px",
+    borderRadius: 8,
+    boxSizing: "border-box",
+    border: "1px solid #DDDFE3",
+    background: "#fff",
+    fontSize: 14,
+    fontWeight: 500,
+    color: "#1E242E",
+    animation: "fadeIn .2s ease both"
+  };
+  function ConnectCard({ pillLabel, pillIcon, heading, body, primaryLabel, onPrimary, secondaryLabel, onSecondary, artifact, status }) {
+    if (artifact) return /* @__PURE__ */ React.createElement("div", { style: {
+      border: "1px solid rgba(0,0,0,0.08)",
+      boxShadow: "0px 2px 20px 0px rgba(0,0,0,0.04)",
+      borderRadius: 12,
+      background: "#fff",
+      padding: 16,
+      display: "flex",
+      flexDirection: "column",
+      gap: 14,
+      fontFamily: "'Inter', sans-serif",
+      animation: "fadeInUp .4s cubic-bezier(.16,1,.3,1) both"
+    } }, /* @__PURE__ */ React.createElement(AxTag, { leadingSlot: pillIcon, style: { alignSelf: "flex-start", padding: "6px 10px 6px 8px" } }, pillLabel), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 16, fontWeight: 600, color: "#1E242E", lineHeight: 1.35 } }, heading), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, color: "#5C6370", lineHeight: "21px", marginTop: 4 } }, body)), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, status === "connecting" && /* @__PURE__ */ React.createElement("span", { style: CONNECT_STATUS_CHIP }, /* @__PURE__ */ React.createElement("span", { style: { width: 13, height: 13, borderRadius: "50%", border: "2px solid #E4E6EA", borderTopColor: "#1E242E", animation: "spin .8s linear infinite", boxSizing: "border-box" } }), "Connecting"), status === "connected" && /* @__PURE__ */ React.createElement("span", { style: CONNECT_STATUS_CHIP }, /* @__PURE__ */ React.createElement("svg", { width: "14", height: "14", viewBox: "0 0 16 16", fill: "none" }, /* @__PURE__ */ React.createElement("path", { d: "M3 8.5l3.2 3L13 4.5", stroke: "#1E242E", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" })), "Connected"), !status && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(AxButton, { variant: "primary", onClick: onPrimary, style: { height: 28, padding: "0 10px", fontSize: 13, fontWeight: 600 } }, primaryLabel), secondaryLabel && /* @__PURE__ */ React.createElement(AxButton, { variant: "tertiary", onClick: onSecondary, style: { height: 28, padding: "0 10px", fontSize: 13, fontWeight: 600 } }, secondaryLabel))));
     return /* @__PURE__ */ React.createElement("div", { style: {
       border: "1px solid rgba(0,0,0,0.08)",
       boxShadow: "0px 2px 20px 0px rgba(0,0,0,0.04)",
@@ -867,11 +938,12 @@
       padding: "20px",
       fontFamily: "'Inter', sans-serif",
       animation: "fadeInUp .5s cubic-bezier(.16,1,.3,1) forwards"
-    } }, /* @__PURE__ */ React.createElement(AxTag, { style: { marginBottom: 14 }, leadingSlot: pillIcon }, pillLabel), /* @__PURE__ */ React.createElement("h3", { style: { fontSize: 16, fontWeight: 700, color: "#1A1A1A", margin: "0 0 8px", lineHeight: 1.3 } }, heading), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, lineHeight: 1.55, color: "#5C6370", fontWeight: 450 } }, body), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12, marginTop: 20 } }, /* @__PURE__ */ React.createElement(AxButton, { variant: "primary", onClick: onPrimary }, primaryLabel), /* @__PURE__ */ React.createElement(AxButton, { variant: "secondary", onClick: onSecondary }, secondaryLabel)));
+    } }, /* @__PURE__ */ React.createElement(AxTag, { style: { marginBottom: 14 }, leadingSlot: pillIcon }, pillLabel), /* @__PURE__ */ React.createElement("h3", { style: { fontSize: 16, fontWeight: 700, color: "#1A1A1A", margin: "0 0 8px", lineHeight: 1.3 } }, heading), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, lineHeight: 1.55, color: "#5C6370", fontWeight: 450 } }, body), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12, marginTop: 20 } }, /* @__PURE__ */ React.createElement(AxButton, { variant: "primary", onClick: onPrimary }, primaryLabel), secondaryLabel && /* @__PURE__ */ React.createElement(AxButton, { variant: "secondary", onClick: onSecondary }, secondaryLabel)));
   }
   const CONNECT_PILL_ICON_SHOPIFY = /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none" }, /* @__PURE__ */ React.createElement("path", { d: "M3.5 5.5h9l-.7 7a1.5 1.5 0 0 1-1.5 1.3H5.7a1.5 1.5 0 0 1-1.5-1.3l-.7-7Z", stroke: ACCENT, strokeWidth: "1.2", strokeLinejoin: "round" }), /* @__PURE__ */ React.createElement("path", { d: "M5.8 5.5V4.7a2.2 2.2 0 0 1 4.4 0v.8", stroke: ACCENT, strokeWidth: "1.2", strokeLinecap: "round" }));
   const CONNECT_PILL_ICON_EMAIL = /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none" }, /* @__PURE__ */ React.createElement("rect", { x: "2.2", y: "3.8", width: "11.6", height: "8.4", rx: "1.5", stroke: ACCENT, strokeWidth: "1.2" }), /* @__PURE__ */ React.createElement("path", { d: "m2.8 4.8 5.2 4 5.2-4", stroke: ACCENT, strokeWidth: "1.2", strokeLinecap: "round", strokeLinejoin: "round" }));
-  function GaiaTypedLine({ text, onComplete, speed = TIMING.typeMs, instant = false, seenTerms, style }) {
+  function GaiaTypedLine({ text: source, onComplete, speed = TIMING.typeMs, instant = false, seenTerms, style }) {
+    const text = threadPlainText(source);
     const [typedText, setTypedText] = useState(instant ? text : "");
     const [complete, setComplete] = useState(instant);
     const onCompleteRef = useRef(onComplete);
@@ -910,7 +982,7 @@
         if (interval) clearInterval(interval);
       };
     }, [text, speed, instant]);
-    return /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 16, ...style } }, /* @__PURE__ */ React.createElement("div", { style: { ...THREAD_TEXT_STYLE, whiteSpace: "pre-wrap" } }, complete ? renderThreadText(text, seenTerms || /* @__PURE__ */ new Set()) : typedText, !complete && /* @__PURE__ */ React.createElement("span", { style: { opacity: 0.3, animation: "pulse 1s infinite" } }, "|")));
+    return /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 16, ...style } }, /* @__PURE__ */ React.createElement("div", { style: { ...THREAD_TEXT_STYLE, whiteSpace: "pre-wrap" } }, complete ? renderThreadRich(source, seenTerms || /* @__PURE__ */ new Set()) : typedText, !complete && /* @__PURE__ */ React.createElement("span", { style: { opacity: 0.3, animation: "pulse 1s infinite" } }, "|")));
   }
   function GaiaTypedSequence({ lines, onComplete, speed, seenTerms }) {
     const [shownCount, setShownCount] = useState(1);
@@ -1084,8 +1156,41 @@
       /* @__PURE__ */ React.createElement("span", { style: { fontSize: 14, color: TEXT, fontFamily: "'Inter', sans-serif" } }, opt.title)
     )));
   }
-  function ConnectStepCard({ pillLabel, pillIcon, heading, body, connectLabel, doneLabel = "I'm done", url, secondaryLabel, onSecondary, onConnected }) {
+  function ConnectStepCard({ pillLabel, pillIcon, heading, body, connectLabel, doneLabel = "I'm done", url, secondaryLabel, onSecondary, onConnected, inline, connected }) {
     const [clicked, setClicked] = useState(false);
+    const [connecting, setConnecting] = useState(false);
+    useEffect(() => {
+      if (!connecting || connected) return;
+      let timer = null;
+      const arm = () => {
+        clearTimeout(timer);
+        if (!document.hidden) timer = setTimeout(onConnected, 1500);
+      };
+      arm();
+      document.addEventListener("visibilitychange", arm);
+      return () => {
+        clearTimeout(timer);
+        document.removeEventListener("visibilitychange", arm);
+      };
+    }, [connecting, connected]);
+    if (inline) return /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 16 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement(
+      ConnectCard,
+      {
+        pillLabel,
+        pillIcon,
+        heading,
+        body,
+        artifact: true,
+        status: connected ? "connected" : connecting ? "connecting" : null,
+        primaryLabel: connectLabel,
+        onPrimary: () => {
+          if (url) window.open(url, "_blank");
+          setConnecting(true);
+        },
+        secondaryLabel,
+        onSecondary
+      }
+    ));
     return /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 16 }, onClick: (e) => e.stopPropagation() }, /* @__PURE__ */ React.createElement(
       ConnectCard,
       {
@@ -1110,6 +1215,7 @@
   const NEXT = 0;
   const WAIT = 1;
   const JUMPED = 2;
+  const MULTI_SKIP = "__gaia_multi_skip__";
   function getPath(obj, path) {
     return path.split(".").reduce((o, k) => o == null ? o : o[k], obj);
   }
@@ -1181,6 +1287,9 @@
       this.screen = null;
       this.overlay = null;
       this.panel = null;
+      this.pinnedPanel = null;
+      this.panelProps = {};
+      this.dock = null;
       this.chapter = null;
       this.stack = [{ steps: this.steps, i: 0 }];
       this.delayPassed = false;
@@ -1191,6 +1300,10 @@
       this.userAt = 0;
       const sc = this.scenario || {};
       this.done = new Set(sc.done || []);
+      this.finished = new Set(sc.done || []);
+      this.outcomes = {};
+      this.early = /* @__PURE__ */ new Set();
+      this.planComplete = false;
       Object.assign(this.answers, sc.answers || {});
       this.plan = null;
       this.module = null;
@@ -1225,6 +1338,7 @@
         instant: m.instant,
         module: m.module,
         isDone: (id) => m.done.has(id),
+        outcome: (id) => m.done.has(id) ? "done" : m.outcomes[id] || null,
         plan: {
           useCase: m.plan && m.plan.useCase ? m.plan.useCase.id : null,
           modules: m.plan ? m.plan.modules : [],
@@ -1397,9 +1511,11 @@
         if (then) this.enter(then);
         else this.frameAdvance();
       } else if (w.kind === "multi") {
-        const keys = Object.keys(w.toggles).filter((k) => w.toggles[k]);
+        const skipped = value === MULTI_SKIP;
+        const keys = skipped ? [] : Object.keys(w.toggles).filter((k) => w.toggles[k]);
         if (step.id) this.answers[step.id] = keys;
-        if (step.reply) this.push({ kind: "user", text: resolveValue(step.reply, this.makeCtx()), tag: step.tag });
+        if (skipped) this.push({ kind: "user", text: resolveValue(step.skipLabel, this.makeCtx()), tag: step.tag });
+        else if (step.reply) this.push({ kind: "user", text: resolveValue(step.reply, this.makeCtx()), tag: step.tag });
         this.waiting = null;
         this.frameAdvance();
       } else if (w.kind === "input") {
@@ -1438,9 +1554,11 @@
     }
     finishConnect(item, { run = true } = {}) {
       const step = item.step;
-      this.removeItem(item);
+      if (step.inline) {
+        item.connected = true;
+      } else this.removeItem(item);
       this.waiting = null;
-      if (step.connectedLabel) this.push({ kind: "confirm", label: resolveValue(step.connectedLabel, this.makeCtx()), tag: step.tag });
+      if (step.connectedLabel && !step.inline) this.push({ kind: "confirm", label: resolveValue(step.connectedLabel, this.makeCtx()), tag: step.tag });
       if (step.complete) this.complete(step.complete);
       if (step.then) this.enter(step.then);
       else this.frameAdvance();
@@ -1461,7 +1579,11 @@
     openPanel(name, props) {
       this.prevPanel = this.panel && !this.panel.closing ? this.panel.name : null;
       this.panel = { name, props: props || {}, closing: false };
+      this.panelProps[name] = this.panel.props;
       this.emit();
+    }
+    reopenDock() {
+      if (this.dock) this.openPanel(this.dock.panel, this.panelProps[this.dock.panel] || {});
     }
     closePanel() {
       if (!this.panel || this.panel.closing) return;
@@ -1537,7 +1659,7 @@
     return NEXT;
   });
   registerStep("confirm", (step, m, ctx) => {
-    m.push({ kind: "confirm", label: resolveValue(step.label, ctx), compact: step.compact, tag: step.tag });
+    m.push({ kind: "confirm", label: resolveValue(step.label, ctx), link: resolveValue(step.link, ctx) || null, compact: step.compact, tag: step.tag });
     return NEXT;
   });
   registerStep("checklist", (step, m) => {
@@ -1696,8 +1818,18 @@
     return JUMPED;
   });
   registerStep("panel", (step, m, ctx) => {
-    if (step.open) m.openPanel(step.open, resolveValue(step.props, ctx));
-    else m.closePanel();
+    if (step.open) {
+      m.openPanel(step.open, resolveValue(step.props, ctx));
+      m.pinnedPanel = step.pinned ? step.open : null;
+    } else {
+      m.pinnedPanel = null;
+      m.closePanel();
+    }
+    return NEXT;
+  });
+  registerStep("dock", (step, m) => {
+    m.dock = step.component ? { component: step.component, panel: step.panel } : null;
+    m.emit();
     return NEXT;
   });
   registerStep("screen", (step, m) => {
@@ -1714,6 +1846,7 @@
     m.stopInstant();
     const props = resolveValue(step.props, ctx) || {};
     if (step.screen === "home") m.overlay = { name: "home", props, resume: step.resume, step };
+    else if (step.screen === "shell") m.ui = { mode: "sidebar", surface: resolveValue(step.surface, ctx) || m.ui && m.ui.surface || null, collapsed: true, collapsible: true };
     else if (step.screen === "closing") m.overlay = { name: "closing", props, step };
     m.waiting = { kind: "end" };
     return WAIT;
@@ -1877,15 +2010,15 @@
       item.label
     )))));
   }
-  function FloatingChecklist({ items, checklist, title = "Get started" }) {
+  function FloatingChecklist({ items, checklist, title = "Get started", inline = false }) {
     const [expanded, setExpanded] = useState(true);
-    const completedCount = items.filter((item) => checklist[item.key]).length;
+    const completedCount = items.filter((item) => checklist[item.key] === true).length;
     const total = items.length;
     const radius = 7;
     const circumference = 2 * Math.PI * radius;
     const dashLength = completedCount / total * circumference;
     const allDone = completedCount === total;
-    return /* @__PURE__ */ React.createElement("div", { className: "floating-checklist", style: { position: "fixed", bottom: 40, left: 40, zIndex: 900, width: LAYOUT.checklistWidth } }, /* @__PURE__ */ React.createElement("div", { style: {
+    return /* @__PURE__ */ React.createElement("div", { className: "floating-checklist", style: inline ? { width: "100%" } : { position: "fixed", bottom: 40, left: 40, zIndex: 900, width: LAYOUT.checklistWidth } }, /* @__PURE__ */ React.createElement("div", { style: {
       background: "#ffffff",
       border: "1px solid #EBECEF",
       borderRadius: 14,
@@ -1929,8 +2062,10 @@
       overflow: "hidden",
       transition: expanded ? "max-height .32s cubic-bezier(.16,1,.3,1), opacity .22s ease .06s" : "max-height .26s cubic-bezier(.7,0,.84,0), opacity .14s ease"
     } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 14, padding: "14px 16px 16px" } }, items.map((item) => {
-      const checked = checklist[item.key];
-      return /* @__PURE__ */ React.createElement("div", { key: item.key, style: { display: "flex", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", style: { flexShrink: 0 } }, checked ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "7", fill: "#7E55F6" }), /* @__PURE__ */ React.createElement("path", { d: "M5 8.2l2 2 4-4.4", stroke: "#fff", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" })) : /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "7", fill: "none", stroke: "#C4C7CD", strokeWidth: "1.4" })), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, fontWeight: 400, lineHeight: 1.4, fontFamily: "'Inter', sans-serif", color: checked ? "#8A8A8A" : "#1E242E", textDecoration: checked ? "line-through" : "none" } }, item.label));
+      const st = checklist[item.key];
+      const checked = st === true;
+      const parked = st === "later" || st === "skipped";
+      return /* @__PURE__ */ React.createElement("div", { key: item.key, style: { display: "flex", alignItems: "flex-start", gap: 10 } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", style: { flexShrink: 0, marginTop: 2 } }, checked ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "7", fill: "#7E55F6" }), /* @__PURE__ */ React.createElement("path", { d: "M5 8.2l2 2 4-4.4", stroke: "#fff", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round" })) : parked ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "7", fill: "none", stroke: "#C4C7CD", strokeWidth: "1.4", strokeDasharray: "2.6 2.2" }), /* @__PURE__ */ React.createElement("path", { d: "M5.5 8h5", stroke: "#8A8A8A", strokeWidth: "1.4", strokeLinecap: "round" })) : /* @__PURE__ */ React.createElement("circle", { cx: "8", cy: "8", r: "7", fill: "none", stroke: "#C4C7CD", strokeWidth: "1.4" })), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0, fontFamily: "'Inter', sans-serif" } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, /* @__PURE__ */ React.createElement("span", { style: { flex: 1, fontSize: 13, fontWeight: 400, lineHeight: 1.4, color: checked || parked ? "#8A8A8A" : "#1E242E", textDecoration: checked ? "line-through" : "none" } }, item.label), parked && /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, lineHeight: "16px", padding: "0 6px", borderRadius: 4, background: "#F4F5F7", color: "#5C6370", whiteSpace: "nowrap" } }, st === "later" ? "Later" : "Skipped")), item.note && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, lineHeight: 1.4, color: "#8A8A8A", marginTop: 2 } }, item.note)));
     })))));
   }
   function resolveComponent(c) {
@@ -1966,7 +2101,7 @@
       case "user":
         return /* @__PURE__ */ React.createElement(UserBubble, { text: item.text });
       case "confirm":
-        return /* @__PURE__ */ React.createElement(ConfirmationRow, { label: item.label, compact: item.compact });
+        return /* @__PURE__ */ React.createElement(ConfirmationRow, { label: item.label, link: item.link, compact: item.compact });
       case "research":
         return /* @__PURE__ */ React.createElement(ResearchRow, { sources: item.sources, summary: item.summary, instant: item.instant, onDone: item.onDone, done: item.controlled ? !!item.done : void 0 });
       case "card":
@@ -1987,7 +2122,9 @@
             url: resolveValue(s.url, ctx),
             secondaryLabel: resolveValue(s.secondaryLabel, ctx),
             onSecondary: s.onSecondary ? () => m.connectSecondary(item) : void 0,
-            onConnected: () => m.finishConnect(item)
+            onConnected: () => m.finishConnect(item),
+            inline: !!s.inline,
+            connected: !!item.connected
           }
         );
       }
@@ -2102,7 +2239,9 @@
           hideFreeform: step.freeform === false,
           freeformValue: freeform,
           onFreeformChange: setFreeform,
-          onFreeformSubmit: confirm
+          onFreeformSubmit: confirm,
+          skipLabel: step.skipLabel ? resolveValue(step.skipLabel, ctx) : null,
+          onSkip: step.skipLabel ? () => m.respond(MULTI_SKIP) : null
         }
       );
     }
@@ -2111,6 +2250,14 @@
         placeholder: resolveValue(w.step.placeholder, ctx) || "Type your answer...",
         isThinking: false,
         onSubmit: (t) => m.respond(t)
+      });
+    }
+    if (w.kind === "card" && w.item && w.item.step.onChat && !w.hold) {
+      const step = w.item.step;
+      return chatBar({
+        placeholder: resolveValue(step.chatPlaceholder, ctx) || "Ask for a change...",
+        isThinking: false,
+        onSubmit: (t) => m.freeChat(t, step.onChat(ctx, t) || "Got it.", TIMING.freeChatReplyMs)
       });
     }
     return chatBar({
@@ -2139,6 +2286,22 @@
       if (startAt) m.jump(startAt);
       else m.run();
       return () => m.dispose();
+    }, []);
+    const toggleGaia = () => {
+      if (m.ui && m.ui.collapsible) {
+        m.ui = { ...m.ui, collapsed: !m.ui.collapsed };
+        m.emit();
+      }
+    };
+    useEffect(() => {
+      const onKey = (e) => {
+        if ((e.metaKey || e.ctrlKey) && (e.key === "g" || e.key === "G") && m.ui && m.ui.collapsible) {
+          e.preventDefault();
+          toggleGaia();
+        }
+      };
+      window.addEventListener("keydown", onKey);
+      return () => window.removeEventListener("keydown", onKey);
     }, []);
     const jump = (key) => {
       scroll.reset();
@@ -2188,7 +2351,8 @@
             if (notShopify) m.overlayAction(notShopify);
             else m.continueFromHome();
           },
-          hideSetupBanner: props.hideSetupBanner != null ? props.hideSetupBanner : !!resolveValue(homeConfig.hideSetupBanner, ctx)
+          hideSetupBanner: props.hideSetupBanner != null ? props.hideSetupBanner : !!resolveValue(homeConfig.hideSetupBanner, ctx),
+          banner: m.planComplete && m.plan && m.plan.useCase && m.plan.useCase.home ? resolveValue(m.plan.useCase.home, ctx) : null
         }
       ));
     }
@@ -2198,16 +2362,19 @@
     const introShowing = m.screen && m.screen.name === "intro";
     const closingShown = m.overlay && m.overlay.name === "closing";
     const seenTerms = /* @__PURE__ */ new Set();
-    const planItems = m.plan ? m.plan.modules.map((id) => {
-      const mod = getModule(id);
-      return { key: id, label: mod.checklist || mod.name };
-    }) : null;
+    const planList = planChecklist(m);
+    const planItems = planList ? planList.items : null;
     const checklistItems = planItems || story.checklist || [];
-    const checklistState = planItems ? Object.fromEntries(m.plan.modules.map((id) => [id, m.done.has(id)])) : m.checklist;
-    const showChecklist = checklistItems.length > 0 && !introShowing && !closingShown && !panel && (planItems ? true : story.showChecklist ? story.showChecklist(ctx) : true);
+    const checklistState = planList ? planList.state : m.checklist;
     const sidebar = m.ui && m.ui.mode === "sidebar" && !introShowing && !closingShown;
+    const gaiaCollapsed = sidebar && !!m.ui.collapsed;
+    const hasChecklist = checklistItems.length > 0 && !introShowing && !closingShown && (planItems ? true : story.showChecklist ? story.showChecklist(ctx) : true);
+    const showChecklist = hasChecklist && !panel && !sidebar;
+    const checklistTitle = m.plan && m.plan.useCase && m.plan.useCase.title || story.checklistTitle;
     const vw = typeof window !== "undefined" ? window.innerWidth : 1440;
     const PanelComponent = panel ? GaiaKit[{ preview: "PreviewPanel", edit: "EditPanel" }[panel.name] || panel.name] : null;
+    const dockPanelOpen = m.dock && panel && !panel.closing && panel.name === m.dock.panel;
+    const DockComponent = m.dock && !dockPanelOpen && !closingShown && !introShowing ? GaiaKit[m.dock.component] : null;
     return /* @__PURE__ */ React.createElement("div", { style: { width: "100vw", height: "100vh", display: "flex", background: "#fafafa", overflow: "hidden" } }, devMenu, homeLayer, showEvents && /* @__PURE__ */ React.createElement(EventsPanel, { events: m.events }), /* @__PURE__ */ React.createElement("div", { style: {
       flexGrow: sidebar ? 1 : 0,
       flexShrink: 1,
@@ -2223,15 +2390,25 @@
       marginLeft: sidebar ? LAYOUT.contentInset : 0,
       opacity: sidebar ? 1 : 0,
       transition: "flex-grow .45s cubic-bezier(.16,1,.3,1), opacity .3s ease, margin .45s ease"
-    } }, sidebar && /* @__PURE__ */ React.createElement(SurfacePlaceholder, { surface: m.ui.surface })), /* @__PURE__ */ React.createElement(
+    } }, sidebar && m.ui.surface && m.ui.surface.loading && /* @__PURE__ */ React.createElement(SurfaceLoading, { label: m.ui.surface.loading }), sidebar && !(m.ui.surface && m.ui.surface.loading) && /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", inset: 0, display: "flex", animation: "fadeIn .35s ease both" } }, /* @__PURE__ */ React.createElement(
+      ProductSideNav,
+      {
+        views: m.answers.views || [],
+        highlight: m.ui.surface && m.ui.surface.highlight,
+        checklist: hasChecklist && !m.ui.collapsible ? /* @__PURE__ */ React.createElement(FloatingChecklist, { key: m.plan ? m.plan.key : "story", inline: true, items: checklistItems, checklist: checklistState, title: checklistTitle }) : null,
+        onAskGaia: m.ui.collapsible ? toggleGaia : null,
+        gaiaOpen: !gaiaCollapsed
+      }
+    ), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0, position: "relative" } }, /* @__PURE__ */ React.createElement(SurfacePlaceholder, { surface: m.ui.surface })))), /* @__PURE__ */ React.createElement(
       "div",
       {
         onClick: () => {
-          if (panel && !panel.closing) m.closePanel();
+          if (panel && !panel.closing && panel.name !== m.pinnedPanel) m.closePanel();
         },
         style: {
           flex: 1,
-          maxWidth: sidebar ? LAYOUT.gaiaSidebarWidth : vw,
+          minWidth: 0,
+          maxWidth: gaiaCollapsed ? 0 : sidebar ? LAYOUT.gaiaSidebarWidth : vw,
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
@@ -2239,15 +2416,26 @@
           borderRadius: LAYOUT.contentRadius,
           marginTop: LAYOUT.contentInset,
           marginBottom: LAYOUT.contentInset,
-          marginLeft: sidebar ? LAYOUT.sidebarGap : LAYOUT.contentInset,
+          marginLeft: gaiaCollapsed ? 0 : sidebar ? LAYOUT.sidebarGap : LAYOUT.contentInset,
           marginRight: contentRightMargin,
-          transition: "margin-right .2s ease, max-width .45s cubic-bezier(.16,1,.3,1), margin-left .45s ease",
-          border: LAYOUT.contentBorder,
+          opacity: gaiaCollapsed ? 0 : 1,
+          transition: "margin-right .2s ease, max-width .45s cubic-bezier(.16,1,.3,1), margin-left .45s ease, opacity .25s ease",
+          border: gaiaCollapsed ? "none" : LAYOUT.contentBorder,
           position: "relative"
         }
       },
       introShowing && /* @__PURE__ */ React.createElement(WelcomeIntroGate, { onDone: () => m.finishScreen() }),
-      !introShowing && !closingShown && hasHome && story.finishLater !== false && /* @__PURE__ */ React.createElement(
+      sidebar && m.ui.collapsible && !gaiaCollapsed && /* @__PURE__ */ React.createElement(
+        "div",
+        {
+          role: "button",
+          "aria-label": "Collapse Gaia",
+          onClick: toggleGaia,
+          style: { position: "absolute", top: 16, right: 16, zIndex: 4, width: 32, height: 32, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", background: "rgba(255,255,255,0.85)" }
+        },
+        /* @__PURE__ */ React.createElement("svg", { width: "14", height: "14", viewBox: "0 0 14 14", fill: "none" }, /* @__PURE__ */ React.createElement("path", { d: "M3 3l8 8M11 3l-8 8", stroke: TEXT_MUTED, strokeWidth: "1.5", strokeLinecap: "round" }))
+      ),
+      !introShowing && !closingShown && hasHome && story.finishLater !== false && !(m.ui && m.ui.collapsible) && /* @__PURE__ */ React.createElement(
         "div",
         {
           onClick: () => m.showHome({ resume: null }),
@@ -2280,10 +2468,10 @@
         },
         "Finish later"
       ),
-      /* @__PURE__ */ React.createElement("div", { style: { flex: 1, position: "relative", overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", bottom: 0, left: 0, right: 0, height: LAYOUT.fadeHeight, background: "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.72) 100%)", zIndex: 2, pointerEvents: "none" } }), /* @__PURE__ */ React.createElement("div", { ...scroll.scrollerProps, style: { height: "100%", overflowY: "auto", overflowAnchor: "none", padding: LAYOUT.threadPadding } }, /* @__PURE__ */ React.createElement("div", { ref: scroll.contentRef, style: { maxWidth: LAYOUT.threadMaxWidth, margin: "0 auto", padding: "0 " + LAYOUT.columnPadX + "px" } }, m.items.map((item) => /* @__PURE__ */ React.createElement(ThreadItem, { key: item.id, item, m, seenTerms }))))),
+      /* @__PURE__ */ React.createElement("div", { style: { flex: 1, position: "relative", overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", bottom: 0, left: 0, right: 0, height: LAYOUT.fadeHeight, background: "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.72) 100%)", zIndex: 2, pointerEvents: "none" } }), /* @__PURE__ */ React.createElement("div", { ...scroll.scrollerProps, style: { height: "100%", overflowY: "auto", overflowX: "hidden", overflowAnchor: "none", padding: LAYOUT.threadPadding } }, /* @__PURE__ */ React.createElement("div", { ref: scroll.contentRef, style: { maxWidth: LAYOUT.threadMaxWidth, margin: "0 auto", padding: "0 " + LAYOUT.columnPadX + "px" } }, m.items.map((item) => /* @__PURE__ */ React.createElement(ThreadItem, { key: item.id, item, m, seenTerms }))))),
       !closingShown && /* @__PURE__ */ React.createElement("div", { onClick: (e) => e.stopPropagation(), style: { padding: LAYOUT.composerPadding, position: "relative", background: "#ffffff" } }, /* @__PURE__ */ React.createElement("div", { style: { maxWidth: LAYOUT.threadMaxWidth, margin: "0 auto" } }, /* @__PURE__ */ React.createElement(Composer, { m, story }))),
       closingShown && GaiaKit.ClosingScreen && /* @__PURE__ */ React.createElement(ClosingScreenSlot, { props: m.overlay.props })
-    ), showChecklist && /* @__PURE__ */ React.createElement(FloatingChecklist, { key: m.plan ? m.plan.key : "story", items: checklistItems, checklist: checklistState, title: m.plan && m.plan.useCase && m.plan.useCase.title || story.checklistTitle }), panel && PanelComponent && /* @__PURE__ */ React.createElement(
+    ), showChecklist && /* @__PURE__ */ React.createElement(FloatingChecklist, { key: m.plan ? m.plan.key : "story", items: checklistItems, checklist: checklistState, title: checklistTitle }), DockComponent && /* @__PURE__ */ React.createElement("div", { key: "dock:" + m.dock.component, style: { position: "fixed", right: 40, bottom: 40, zIndex: 900, animation: "fadeInUp .3s cubic-bezier(.16,1,.3,1) both" } }, /* @__PURE__ */ React.createElement(DockComponent, { ...m.panelProps[m.dock.panel] || {}, onOpen: () => m.reopenDock() })), panel && PanelComponent && /* @__PURE__ */ React.createElement(
       PanelComponent,
       {
         key: panel.name + ":" + panel.props.skillIdx,
@@ -2403,6 +2591,40 @@
     return USE_CASES[id] || null;
   }
   const moduleKey = (planKey, mod) => planKey + "/" + mod.id;
+  const isStickySidebar = (m) => !!(m.plan && m.plan.useCase && m.plan.useCase.stickySidebar && m.ui && m.ui.mode === "sidebar");
+  const OUTCOME_LABEL = { later: "later", skipped: "skipped" };
+  function phaseState(g, m) {
+    const ids = g.inPlan.filter((id) => m.outcomes[id] !== "n/a" || m.done.has(id));
+    if (!ids.length) return null;
+    if (!ids.every((id) => m.finished.has(id) || m.done.has(id))) return { state: false };
+    const won = ids.filter((id) => m.done.has(id));
+    const rest = ids.filter((id) => !m.done.has(id));
+    const names = g.names || {};
+    if (won.length) {
+      const note = rest.map((id) => (names[id] || (getModule(id) || {}).checklist || id) + ": " + (OUTCOME_LABEL[m.outcomes[id]] || "skipped")).join(" \xB7 ");
+      return { state: true, note: note || null };
+    }
+    return { state: rest.some((id) => m.outcomes[id] === "later") ? "later" : "skipped" };
+  }
+  function planChecklist(m) {
+    if (!m.plan) return null;
+    const uc = m.plan.useCase;
+    const planned = (m.plan.earlier || []).concat(m.plan.modules);
+    if (uc && Array.isArray(uc.checklist)) {
+      const items = uc.checklist.map((g) => ({ ...g, inPlan: (g.modules || []).filter((id) => planned.includes(id)) })).filter((g) => g.inPlan.length).map((g) => ({ g, ps: phaseState(g, m) })).filter((x) => x.ps);
+      return {
+        items: items.map(({ g, ps }) => ({ key: g.key, label: g.label, note: ps.note || null })),
+        state: Object.fromEntries(items.map(({ g, ps }) => [g.key, ps.state]))
+      };
+    }
+    return {
+      items: planned.filter((id) => m.outcomes[id] !== "n/a" || m.done.has(id)).map((id) => {
+        const mod = getModule(id);
+        return { key: id, label: mod.checklist || mod.name };
+      }),
+      state: Object.fromEntries(planned.map((id) => [id, m.done.has(id)]))
+    };
+  }
   function goalQuestion(useCaseIds, overrides = {}) {
     return {
       type: "choice",
@@ -2444,8 +2666,15 @@
       ordered.push(mod);
     };
     wanted.forEach(visit);
-    const remaining = ordered.filter((mod) => !m.done || !m.done.has(mod.id));
-    return { key, useCase: uc, visible: remaining.filter((x) => !x.silent), silent: remaining.filter((x) => x.silent) };
+    const early = (mod) => !!(m.early && m.early.has(mod.id));
+    const remaining = ordered.filter((mod) => (!m.done || !m.done.has(mod.id)) && !early(mod));
+    return {
+      key,
+      useCase: uc,
+      visible: remaining.filter((x) => !x.silent),
+      silent: remaining.filter((x) => x.silent),
+      earlier: ordered.filter((mod) => early(mod) && !mod.silent).map((mod) => mod.id)
+    };
   }
   function moduleSteps(mod, key) {
     return [
@@ -2476,6 +2705,10 @@
     if (!uc) return null;
     return [{ chapter: uc.id, title: uc.title }, ...uc.ask || [], { type: "plan", useCase: uc.id }];
   };
+  EXPANDERS.module = (step) => {
+    const mod = getModule(step.id);
+    return mod ? moduleSteps(mod, "start") : null;
+  };
   EXPANDERS.plan = (step) => {
     const fake = { done: null, target: null };
     const plan = computePlan(step, fake, null);
@@ -2498,17 +2731,31 @@
       key: plan.key,
       useCase: plan.useCase,
       modules: plan.visible.map((x) => x.id),
-      silent: plan.silent.map((x) => x.id)
+      silent: plan.silent.map((x) => x.id),
+      earlier: plan.earlier
     };
     m.log("plan", plan.key, plan.visible.map((x) => x.name).join(" \u2192 ") + (plan.silent.length ? "  (silent: " + plan.silent.map((x) => x.name).join(", ") + ")" : ""));
     m.enter(planSteps(plan, step, m));
     return JUMPED;
   });
+  registerStep("module", (step, m) => {
+    const mod = getModule(step.id);
+    if (!mod) {
+      console.warn("[gaia-kit] module not loaded:", step.id);
+      return NEXT;
+    }
+    if (m.done.has(mod.id)) return NEXT;
+    m.early.add(mod.id);
+    m.enter(moduleSteps(mod, "start"));
+    return JUMPED;
+  });
   registerStep("module-start", (step, m, ctx) => {
     const mod = getModule(step.module);
     m.module = mod.id;
-    m.ui = { mode: mod.ui || "full", surface: mod.surface || null };
+    const sticky = isStickySidebar(m) && (mod.ui || "full") === "full";
+    m.ui = sticky ? m.ui : { mode: mod.ui || "full", surface: mod.surface || null };
     if (mod.available && !mod.available(m.makeCtx())) {
+      m.outcomes = { ...m.outcomes, [mod.id]: "n/a" };
       m.log("locked", mod.id, mod.name);
       m.enter([...mod.lockedSteps || [], { type: "goto", to: "__end:" + mod.id }]);
       return JUMPED;
@@ -2517,6 +2764,7 @@
     return NEXT;
   });
   registerStep("module-end", (step, m) => {
+    if (step.module) m.finished.add(step.module);
     m.module = null;
     return NEXT;
   });
@@ -2532,7 +2780,8 @@
   });
   registerStep("exit-module", (step, m) => {
     const id = step.module || m.module;
-    m.log("exit", id, step.reason || "no win");
+    if (id) m.outcomes = { ...m.outcomes, [id]: step.outcome || "skipped" };
+    m.log("exit", id, (step.reason || "no win") + " (" + (step.outcome || "skipped") + ")");
     return m.goto("__end:" + id) ? JUMPED : NEXT;
   });
   registerStep("await", (step, m, ctx) => {
@@ -2595,7 +2844,8 @@
   });
   registerStep("next-action", (step, m, ctx) => {
     m.module = null;
-    m.ui = { mode: "full", surface: null };
+    m.planComplete = true;
+    if (!isStickySidebar(m)) m.ui = { mode: "full", surface: null };
     const plan = m.plan || { modules: [] };
     const steps = [];
     if (plan.useCase && plan.useCase.next) {
@@ -2711,7 +2961,72 @@
       animation: "fadeInUp .35s ease-out both"
     } }, "Highlighted: ", s.highlight)));
   }
-  Object.assign(GaiaKit, { ACCENT, ACCENT_LIGHT, BG, CARD_BG, BORDER, TEXT, TEXT_MUTED, SURFACE, BTN_BASE, BTN_MD, BTN_SM, BTN_PRIMARY, BTN_PRIMARY_HOVER, BTN_PRIMARY_LEAVE, BTN_SECONDARY, BTN_SECONDARY_HOVER, BTN_SECONDARY_LEAVE, BTN_TERTIARY, BTN_TERTIARY_HOVER, BTN_TERTIARY_LEAVE, BTN_SECONDARY_SM, BTN_TERTIARY_SM, THREAD_TEXT_STYLE, MONO_FONT, LAYOUT, TIMING, brand, asset, AxButton, AxTag, GLOSSARY_TERMS_BASE, GlossaryTip, renderThreadText, copyToClipboard, useCopied, CopyGlyph, CheckGlyph, UserBubble, CopyChip, VideoPlaceholder, SupportLine, ChatInputBar, QuestionCard, SkillPickerCard, ConfirmationRow, ConnectCard, CONNECT_PILL_ICON_SHOPIFY, CONNECT_PILL_ICON_EMAIL, GaiaTypedLine, GaiaTypedSequence, ResearchRow, YesNoCard, ConnectStepCard, getPath, resolveValue, childLists, stepsContain, listChapters, registerStep, StoryMachine, SHOWS_AFTER_USER, devPick, cloneSteps, findChapters, compose, chaptersOf, useStickToBottom, DevMenu, FloatingChecklist, resolveComponent, CardItem, ThreadItem, waitKey, Composer, GaiaApp, EventsPanel, WelcomeIntroGate, ClosingScreenSlot, GaiaErrorBoundary, mount, defineModule, getModule, defineUseCase, getUseCase, moduleKey, goalQuestion, computePlan, moduleSteps, planSteps, PlanCard, SurfacePlaceholder });
+  function SurfaceLoading({ label }) {
+    const bar = (w, h, extra) => /* @__PURE__ */ React.createElement("div", { style: {
+      width: w,
+      height: h || 12,
+      borderRadius: 6,
+      flexShrink: 0,
+      background: "linear-gradient(90deg, #EEEFF1 0%, #F7F7F8 50%, #EEEFF1 100%)",
+      backgroundSize: "200% 100%",
+      animation: "shimmerSlide 1.6s linear infinite",
+      ...extra
+    } });
+    return /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", inset: 0, display: "flex", animation: "fadeIn .3s ease both" } }, /* @__PURE__ */ React.createElement("div", { style: { width: 232, flexShrink: 0, borderRight: "1px solid #EBECEF", padding: "20px 16px", display: "flex", flexDirection: "column", gap: 14 } }, bar(96, 16), [140, 120, 150, 110, 130].map((w, i) => /* @__PURE__ */ React.createElement("div", { key: i, style: { display: "flex", alignItems: "center", gap: 10 } }, bar(16, 16), bar(w)))), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0, position: "relative", padding: "20px 24px", display: "flex", flexDirection: "column", gap: 18 } }, bar(180, 20), [0, 1, 2, 3, 4, 5].map((i) => /* @__PURE__ */ React.createElement("div", { key: i, style: { display: "flex", alignItems: "center", gap: 12, padding: "6px 0", borderTop: i ? "1px solid #F2F3F5" : "none" } }, bar(28, 28, { borderRadius: "50%" }), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, display: "flex", flexDirection: "column", gap: 8 } }, bar(["40%", "55%", "35%", "50%", "45%", "30%"][i]), bar(["70%", "60%", "75%", "65%", "55%", "68%"][i], 10)), bar(48, 10))), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderRadius: 999, background: "#fff", border: "1px solid #EBECEF", boxShadow: "0 4px 16px rgba(0,0,0,0.06)" } }, /* @__PURE__ */ React.createElement("span", { style: { width: 14, height: 14, borderRadius: "50%", border: "2px solid " + ACCENT_LIGHT, borderTopColor: ACCENT, animation: "spin .8s linear infinite" } }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 14, fontWeight: 500, color: "#1E242E" } }, label)))));
+  }
+  function ProductSideNav({ views = [], highlight, checklist, onAskGaia, gaiaOpen }) {
+    const ring = (on) => on ? { boxShadow: "0 0 0 1.5px " + ACCENT, background: ACCENT_LIGHT } : null;
+    const hlViews = highlight === "Views";
+    const row = (label, count, on, icon2) => /* @__PURE__ */ React.createElement("div", { key: label, style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8,
+      height: 32,
+      padding: "0 8px",
+      borderRadius: 6,
+      fontSize: 14,
+      color: "#1E242E",
+      transition: "background .2s, box-shadow .2s",
+      ...ring(on) || {}
+    } }, icon2, /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, label), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "#5C6370", minWidth: 18, height: 18, borderRadius: 4, border: "1px solid #D5D8DE", display: "inline-flex", alignItems: "center", justifyContent: "center" } }, count));
+    const section = (title, on, children) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 2, padding: 4, borderRadius: 8, transition: "box-shadow .2s", ...on ? { boxShadow: "0 0 0 1.5px " + ACCENT } : {} } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 500, color: "#5C6370", padding: "8px 8px 4px" } }, title), children);
+    const icon = (d) => /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", stroke: "#5C6370", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round", style: { flexShrink: 0 } }, /* @__PURE__ */ React.createElement("path", { d }));
+    return /* @__PURE__ */ React.createElement("div", { style: {
+      width: LAYOUT.productNavWidth,
+      flexShrink: 0,
+      height: "100%",
+      background: "#F4F2EF",
+      borderRight: "1px solid #EBECEF",
+      display: "flex",
+      flexDirection: "column",
+      fontFamily: "'Inter', sans-serif",
+      animation: "fadeIn .4s ease both"
+    } }, /* @__PURE__ */ React.createElement("div", { style: { padding: "16px 16px 8px", fontSize: 18, fontWeight: 600, color: "#1E242E" } }, "Inbox"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: "0 8px", display: "flex", flexDirection: "column", gap: 8 } }, section("Default views", hlViews, [
+      row("Assigned to me", 0, highlight === "Assigned to me", icon("M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM1.5 13.5c0-2.2 2-4 4.5-4s4.5 1.8 4.5 4M11 7l1.5 1.5L15 6")),
+      row("Unassigned", 0, false, icon("M2 4.5h12v8H2zM2 4.5l1.5-2h9l1.5 2")),
+      row("All", 0, false, icon("M2 9.5l2-6h8l2 6v3H2zM2 9.5h3.5l1 1.5h3l1-1.5H14"))
+    ]), views.length > 0 && section(
+      "Shared views",
+      hlViews || highlight === "Channel views",
+      views.map((v) => row(v, 0, false, icon("M3 4h10M3 8h10M3 12h6")))
+    )), checklist && /* @__PURE__ */ React.createElement("div", { style: { padding: 12 } }, checklist), onAskGaia && /* @__PURE__ */ React.createElement("div", { style: { borderTop: "1px solid #E4E1DC", padding: "14px 12px", display: "flex", justifyContent: "center", animation: "fadeInUp .35s ease both" } }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onAskGaia, "aria-label": "Ask Gaia", style: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 10,
+      height: 40,
+      padding: "0 10px 0 12px",
+      borderRadius: 999,
+      cursor: "pointer",
+      background: "#fff",
+      border: "1px solid " + (gaiaOpen ? ACCENT : "#E4E1DC"),
+      boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
+      fontFamily: "'Inter', sans-serif",
+      fontSize: 15,
+      fontWeight: 600,
+      color: "#1E242E"
+    } }, /* @__PURE__ */ React.createElement("span", { style: { width: 18, height: 18, borderRadius: "50%", background: "radial-gradient(circle at 35% 35%, #FFD3C2 0%, #F28C6B 55%, #E0603F 100%)", flexShrink: 0 } }), "Ask Gaia", /* @__PURE__ */ React.createElement("span", { style: { display: "inline-flex", gap: 3 } }, ["\u2318", "G"].map((k) => /* @__PURE__ */ React.createElement("span", { key: k, style: { minWidth: 20, height: 20, borderRadius: 5, border: "1px solid #D5D8DE", fontSize: 11, fontWeight: 500, color: "#5C6370", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 4px", boxSizing: "border-box" } }, k))))));
+  }
+  Object.assign(GaiaKit, { ACCENT, ACCENT_LIGHT, BG, CARD_BG, BORDER, TEXT, TEXT_MUTED, SURFACE, BTN_BASE, BTN_MD, BTN_SM, BTN_PRIMARY, BTN_PRIMARY_HOVER, BTN_PRIMARY_LEAVE, BTN_SECONDARY, BTN_SECONDARY_HOVER, BTN_SECONDARY_LEAVE, BTN_TERTIARY, BTN_TERTIARY_HOVER, BTN_TERTIARY_LEAVE, BTN_SECONDARY_SM, BTN_TERTIARY_SM, THREAD_TEXT_STYLE, MONO_FONT, LAYOUT, TIMING, brand, asset, AxButton, AxTag, GLOSSARY_TERMS_BASE, GlossaryTip, renderThreadText, THREAD_LINK_RE, threadPlainText, renderThreadRich, copyToClipboard, useCopied, CopyGlyph, CheckGlyph, UserBubble, CopyChip, VideoPlaceholder, SupportLine, ChatInputBar, QuestionCard, SkillPickerCard, ConfirmationRow, CONNECT_STATUS_CHIP, ConnectCard, CONNECT_PILL_ICON_SHOPIFY, CONNECT_PILL_ICON_EMAIL, GaiaTypedLine, GaiaTypedSequence, ResearchRow, YesNoCard, ConnectStepCard, MULTI_SKIP, getPath, resolveValue, childLists, stepsContain, listChapters, registerStep, StoryMachine, SHOWS_AFTER_USER, devPick, cloneSteps, findChapters, compose, chaptersOf, useStickToBottom, DevMenu, FloatingChecklist, resolveComponent, CardItem, ThreadItem, waitKey, Composer, GaiaApp, EventsPanel, WelcomeIntroGate, ClosingScreenSlot, GaiaErrorBoundary, mount, defineModule, getModule, defineUseCase, getUseCase, moduleKey, isStickySidebar, OUTCOME_LABEL, phaseState, planChecklist, goalQuestion, computePlan, moduleSteps, planSteps, PlanCard, SurfacePlaceholder, SurfaceLoading, ProductSideNav });
   GaiaKit.version = "1.0.0";
   GaiaKit.modules = (GaiaKit.modules || []).concat("core");
 })();

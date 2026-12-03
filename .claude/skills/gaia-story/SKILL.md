@@ -24,7 +24,9 @@ gaia-kit/
   modules/<id>.v<N>.js   ← one module per file, versioned by filename
   use-cases/<id>.v<N>.js ← ordered module lists + intro + clarifying questions
   stories/modular-onboarding.js ← signup → intro → welcome → goal question (GaiaStories.modularOnboarding)
-prototypes/gaia-modular-onboarding-automate-support/  ← milestone 1 reference prototype
+  stories/modular-onboarding.v2.js ← same API, store (platform + connect) before the goal question; off Shopify, AI Agent use cases drop out
+prototypes/gaia-modular-onboarding-automate-support/  ← milestone 1 reference prototype (Automate support)
+prototypes/gaia-modular-onboarding-consolidate-channels/  ← milestone 1 reference prototype (Consolidate channels)
 ```
 
 Read `reference/modules.md` before writing anything. Then `reference/step-types.md`,
@@ -137,7 +139,7 @@ files together with the prototype. Use the meta `notes` line for the dashboard d
 ## Troubleshooting
 
 - **Blank page / "Load gaia-kit.core.js before …"** → script order: React, ReactDOM, kit modules,
-  brand, module files, use-case files, `stories/modular-onboarding.js`, then the mount script.
+  brand, module files, use-case files, `stories/modular-onboarding.v2.js` (or v1), then the mount script.
 - **"module not loaded: x"** → add its `<script>`; requirements must be loaded too.
 - **Goal question shows an id instead of a title** → the use-case file loads after `modular-onboarding.js`.
 - **"card component not loaded"** → that component lives in a kit file you didn't include.
