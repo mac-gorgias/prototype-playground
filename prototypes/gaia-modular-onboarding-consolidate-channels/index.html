@@ -78,7 +78,7 @@ const { ACCENT, ACCENT_LIGHT, BG, SURFACE, TEXT_MUTED, MONO_FONT, LAYOUT, AxButt
  * only during business hours, never when chat is Offline (offline shows the outside-hours state on both toggles).
  * "Track orders" is the one thing that responds: it opens the order list (sample orders, display only); back returns.
  * Mobile: no product screenshot yet — assumed the widget fills the frame edge to edge.
- * Copy follows the chat language (Language row in the Chat look card). */
+ * Copy follows the chat language (Language row in the Chat settings card). */
 const CHAT_STRINGS = {
   English: { leaveShort: "Leave us a message", yourOrders: "Your orders", ask: "Ask anything", reply: "Reply", notice: "AI notice", privacy: "Privacy", track: "Track orders", home: "How can we help?", away: "Back soon!", send: "Send us a message",
     leave: "Leave us a message and we'll reply by email when we're online.", chips: ["Track order", "Report an issue", "Cancel order", "Product question", "Other"] },
@@ -422,7 +422,14 @@ const artifactRowStyle = (i, block) => ({
 });
 const ARTIFACT_ROW_LABEL = { fontSize: 14, fontWeight: 500, color: "#1E242E", lineHeight: "20px" };
 const ARTIFACT_ROW_VALUE = { fontSize: 14, color: "#5C6370", lineHeight: "20px" };
-/* Done state ("Saved", "Invitation sent"…): the same bordered chip as "Connected" on the connect cards (Mac, 2026-12-03). */
+/* Done state ("Saved", "Invitation sent"…): the same bordered chip as "Connected" on the connect cards (Mac, 2026-12-03).
+ * Button label system (Mac, 2026-12-08):
+ *   1. Reviewing what Gaia set up (chat cards, inbox card, page rules card): "Confirm" → done chip "Saved".
+ *   2. Editing settings in a side panel (RulePanel): "Save", enabled only when something changed → "Saved".
+ *   3. Actions with an effect outside onboarding: name the action ("Send invitations", "Connect Shopify")
+ *      → say what happened ("Invitations sent", "Connected").
+ *   4. Secondary buttons: "Skip" only when the step is truly optional; otherwise name the other route ("Show on all pages").
+ *   5. The merchant's reply in the thread repeats the exact button label. */
 function ArtifactDone({ label }) {
   return (
     <span style={{
@@ -520,8 +527,10 @@ function AxSelect({ value, options, onChange, width, ariaLabel, renderValue, hid
     if (!open) return;
     const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     document.addEventListener("mousedown", close);
-    const sel = menuRef.current && menuRef.current.querySelector("[aria-selected='true']");
-    if (sel) sel.scrollIntoView({ block: "center" });
+    // Center the selected option inside the menu only: scrollIntoView also scrolled the thread (layout jump, 2026-12-08).
+    const menu = menuRef.current;
+    const sel = menu && menu.querySelector("[aria-selected='true']");
+    if (sel) menu.scrollTop = sel.offsetTop - (menu.clientHeight - sel.offsetHeight) / 2;
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
   const selected = options.find((o) => o.key === value);
@@ -749,7 +758,7 @@ function SettingControl({ row }) {
   );
   return null;
 }
-function ChatSettingsArtifact({ tag = "Chat", tagIcon = "chat", title, description, rows = [], approved, onApprove, approveLabel = "Looks good" }) {
+function ChatSettingsArtifact({ tag = "Chat", tagIcon = "chat", title, description, rows = [], approved, onApprove, approveLabel = "Confirm" }) {
   return (
     <div style={ARTIFACT_SHELL}>
       <ArtifactHeader tag={tag} tagIcon={tagIcon || "chat"} title={title} description={description} />
@@ -982,7 +991,7 @@ function PageRulesArtifact({ title = "Where should chat show?", description, val
         ))}
       </div>
       <AddRowButton label="Add condition" onClick={() => setRules(rules.concat({ op: "contains", value: "" }))} />
-      <FormActions primary="Save" onPrimary={save} secondary="Show on all pages" onSecondary={onAllPages} />
+      <FormActions primary="Confirm" onPrimary={save} secondary="Show on all pages" onSecondary={onAllPages} />
     </div>
   );
 }
@@ -1141,8 +1150,8 @@ function RulePanel({ onClose, closing, skipSlideIn, title, rule, enabled = true,
 /* ── Rules group card: every rule Gaia set up or suggests, in one card (Mac's "Tools for your goals" reference,
  * 2026-12-02): header, one row per rule (icon tile · title + state · description · action), footer count + confirm.
  * rows: [{ key, icon, title, desc, on, suggested, onToggle, onView }]. Every row has "View" (opens the RulePanel) and an
- * on/off switch, so what's on is visible at a glance (Mac, 2026-12-02); suggested rules carry a "Suggested" tag and
- * start off. Descriptions stay on one line. Footer: "Looks good" + "Skip for now".
+ * on/off switch, so what's on is visible at a glance (Mac, 2026-12-02). No tags: rules that start off are just
+ * switched off (Julien/Mac, 2026-12-08). Descriptions stay on one line. Footer: "Confirm" (no skip, 2026-12-08).
  * Events: onDone, onSkip. resolved: the outcome ("done" | "skip") or false. */
 const ruleIcon = (paths) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E242E" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{paths}</svg>
@@ -1158,7 +1167,7 @@ const RULE_ICONS = {
 const BOLT_ICON = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#1E242E" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 1.5 3 9h4.5L7 14.5 13 7H8.5z" /></svg>
 );
-function RuleGroupCard({ title = "Rules for your inbox", rows = [], resolved, onDone, onSkip, doneLabel = "Looks good" }) {
+function RuleGroupCard({ title = "Organize and monitor your inbox", rows = [], resolved, onDone, onSkip, doneLabel = "Confirm" }) {
   const btn = { height: 32, padding: "0 14px", fontSize: 14, fontWeight: 600, flexShrink: 0 };
   return (
     <div style={{ ...ARTIFACT_SHELL, padding: 0, gap: 0 }}>
@@ -1172,10 +1181,7 @@ function RuleGroupCard({ title = "Rules for your inbox", rows = [], resolved, on
               {RULE_ICONS[r.icon] || RULE_ICONS.spam}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 14, fontWeight: 600, color: "#1E242E" }}>{r.title}</span>
-                {r.suggested && <span style={{ fontSize: 12, fontWeight: 500, color: ACCENT, background: ACCENT_LIGHT, borderRadius: 6, padding: "1px 6px" }}>Suggested</span>}
-              </div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: "#1E242E" }}>{r.title}</div>
               <div title={r.desc} style={{ fontSize: 14, color: "#5C6370", lineHeight: "20px", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.desc}</div>
             </div>
             <AxButton variant="secondary" onClick={r.onView} style={btn}><span aria-label={"View " + r.title}>View</span></AxButton>
