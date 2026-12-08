@@ -1,9 +1,9 @@
 /* Module: Configure auto-closing tickets (v2) — follows the Notion module page (Consolidate channels, Story 4).
  * https://app.notion.com/p/4161ae2178f580a29f42c64668021b62
- * Rules in one group (Mac, 2026-12-02): this module's rules are listed in the "Rules for your inbox" card that
+ * Rules in one group (Mac, 2026-12-02): this module's rules are listed in the "Organize and monitor your inbox" card that
  * Configure assignment shows (see `rules` below), instead of text → card → text → card.
  *   · "[Auto-close] Auto-close spam emails" — on by default, only when email is connected (Story 4 AC).
- *   · Social auto-close (comments, story mentions, giveaway replies) — suggested (off), only when social is connected;
+ *   · Social auto-close (comments, story mentions, giveaway replies) — off by default, no tag, only when social is connected;
  *     the merchant turns on the ones they want in the card.
  * Each row's "View" opens the RulePanel (WHEN / IF / THEN, enabled switch).
  * Steps: silent. Apply what's on (+ one view of auto-closed social tickets); nothing on → no win (skipped).
@@ -35,7 +35,7 @@
     rule: { name: "Rule: " + r.rule, when: "Ticket created", if: r.if, then: [{ action: "Close ticket" }, { action: "Add tags", value: "auto-close" }] },
     enabled: isOn(ctx, r), onToggle: (v) => ctx.set("rule:" + r.key, v),
   });
-  const row = (ctx, r) => ({ key: r.key, icon: r.icon || SOCIAL_ICONS[r.key], title: r.title, desc: r.desc, defaultOn: !!r.defaultOn, suggested: !r.defaultOn, open: () => openRule(ctx, r) });
+  const row = (ctx, r) => ({ key: r.key, icon: r.icon || SOCIAL_ICONS[r.key], title: r.title, desc: r.desc, defaultOn: !!r.defaultOn, open: () => openRule(ctx, r) });
   const socialOn = (ctx) => SOCIAL_RULES.filter((r) => isOn(ctx, r)).map((r) => r.key);
 
   GaiaKit.defineModule({
@@ -48,7 +48,7 @@
     notion: "https://app.notion.com/p/4161ae2178f580a29f42c64668021b62",
     available: (ctx) => emailConnected(ctx) || socialConnected(ctx),
     lockedSteps: [],
-    // Rows for the "Rules for your inbox" card (shown by Configure assignment).
+    // Rows for the "Organize and monitor your inbox" card (shown by Configure assignment).
     rules: (ctx) => [].concat(emailConnected(ctx) ? [row(ctx, SPAM_RULE)] : [], socialConnected(ctx) ? SOCIAL_RULES.map((r) => row(ctx, r)) : []),
     steps: [
       { type: "do", run: (ctx) => {

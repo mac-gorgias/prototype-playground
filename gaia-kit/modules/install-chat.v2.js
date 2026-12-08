@@ -3,11 +3,12 @@
  * UI mode: full width, with a live preview of the chat widget in a side panel (Julien's hybrid idea).
  * 1. Link a store — `requires` runs Connect ecommerce platform first when no store is connected. If the
  *    platform can't be connected from onboarding, that module exits and chat installs with the snippet.
- * 2. Customize, pre-filled: three artifact cards, one at a time, bridged by Gaia's narration — the look (language,
- *    color, logo upload, chat button label) · availability (the 3 Settings modes; business hours as
+ * 2. Customize, pre-filled: three artifact cards, one at a time, bridged by Gaia's narration — the look (color,
+ *    logo upload, chat button label) · availability (the 3 Settings modes; business hours as
  *    time ranges like Settings, shown only for "Always live during business hours")
- *    · chat features (order management, Shopify only). The merchant edits in place or types a change
- *    in the open composer; the preview on the right updates either way. "Looks good" saves the card.
+ *    · chat settings (order management on Shopify, then language). Regrouped with Julien (2026-12-08): language isn't
+ *    part of the look, and order management alone didn't need its own card. The merchant edits in place or types a change
+ *    in the open composer; the preview on the right updates either way. "Confirm" saves the card.
  * 3. Install (Shopify 1-click with page targeting, or the JavaScript snippet). On Shopify, one question covers where
  *    and going live ("All pages / Some pages / Not yet"), and says it goes live right away; Gaia's "Chat is live at …" line links to the page so the
  *    merchant can check it (the installed line stays a plain grey confirmation).
@@ -33,7 +34,7 @@
  * Per Mac: no Recommended badges on chat settings questions; launcher is the round icon button.
  * Kept on request (not in the spec): "Send it to my developer".
  * Sets answers: chatLanguage, chatColor, chatLogo, chatLauncherLabel, chatLogoSrc, chatLookCard (chatTitle only if typed),
- *   chatMode (agents | hours | offline), chatHours / chatHoursText, chatAvailabilityCard, orderManagement, chatFeaturesCard,
+ *   chatMode (agents | hours | offline), chatHours / chatHoursText, chatAvailabilityCard, orderManagement, chatSettingsCard,
  *   chatPreviewView,
  *   chatPages (all | some | later | custom) / chatPageRules, chatPageRulesCard, chatInstall, chatDevEmail, views. */
 (function () {
@@ -136,7 +137,7 @@
     style: { marginTop: 4, marginBottom: 16 },
     chatPlaceholder: "Ask for a change...",
     onChat: applyText,
-    props, on: { approve: [{ type: "user", text: "Looks good" }].concat(on) },
+    props, on: { approve: [{ type: "user", text: "Confirm" }].concat(on) },
   });
 
   const LOOK_CARD = artifact("chatLookCard", (ctx) => {
@@ -145,7 +146,6 @@
       title: "Chat look",
       description: "Pulled from " + ctx.brand.domain + ".",
       rows: [
-        { kind: "select", label: "Language", value: c.language, options: LANGUAGES.map((l) => ({ key: l, title: l })), onChange: (v) => update(ctx, "chatLanguage", v) },
         { kind: "color", label: "Brand color", value: ctx.answers.chatColor != null ? ctx.answers.chatColor : c.color, swatches: [DEFAULT_COLOR, "#B5485D", "#2B6CB0", "#1E242E"], onChange: (v) => update(ctx, "chatColor", v) },
         { kind: "logo", label: "Logo", desc: "Shown at the top of the chat", value: c.logo ? (c.logoSrc || "urbanstems-logo.png") : null,
           onChange: (src) => { ctx.set("chatLogoSrc", src || null); update(ctx, "chatLogo", !!src); } },
@@ -177,13 +177,16 @@
       offline: "Offline capture on: you'll reply by email",
     })[ctx.answers.chatMode || "agents"] }]);
 
-  // Order management is the only automation feature in scope (Notion spec), Shopify only.
-  const FEATURES_CARD = artifact("chatFeaturesCard", (ctx) => ({
-    title: "Chat features",
+  // Chat settings (Julien/Mac, 2026-12-08): order management on Shopify, then language — the only automation feature
+  // in scope (Notion spec). Quick replies / Flows are being sunset, so they're not shown.
+  const SETTINGS_CARD = artifact("chatSettingsCard", (ctx) => ({
+    title: "Chat settings",
     rows: [
-      { kind: "toggle", label: "Order management", desc: "Customers track and cancel orders, or report an issue, in the chat", value: chat(ctx).orderManagement, onChange: (v) => update(ctx, "orderManagement", on(v), v ? "orders" : "home") },
+      isShopify(ctx) && { kind: "toggle", label: "Order management", desc: "Customers track and cancel orders, or report an issue, in the chat", value: chat(ctx).orderManagement, onChange: (v) => update(ctx, "orderManagement", on(v), v ? "orders" : "home") },
+      { kind: "select", label: "Language", value: chat(ctx).language, options: LANGUAGES.map((l) => ({ key: l, title: l })), onChange: (v) => update(ctx, "chatLanguage", v) },
     ],
-  }), [{ type: "confirm", label: (ctx) => chat(ctx).orderManagement ? "Order management on" : "Order management off" }]);
+  }), [{ type: "confirm", label: (ctx) => (isShopify(ctx) ? "Order management " + (chat(ctx).orderManagement ? "on" : "off") + ", chat" : "Chat")
+    + " in " + chat(ctx).language }]);
 
   // The page chat is on, linked in Gaia's "Chat is live at …" line so the merchant can check it (review, 2026-12-01).
   const pageUrl = (ctx) => "https://" + ctx.brand.domain;
@@ -201,7 +204,7 @@
       onChange: (v) => ctx.set("chatPageRules", v),
     }),
     on: {
-      save: [{ type: "user", text: "Save" }],
+      save: [{ type: "user", text: "Confirm" }],
       all: [{ type: "user", text: "Show on all pages" }, { type: "do", run: (ctx) => ctx.set("chatPages", "all") }],
     },
   };
@@ -304,20 +307,22 @@
       dock,
 
       // 2a. The look
-      { type: "ai", delay: 500, text: "First, how it looks. I've used your brand color and logo from {{brand.domain}} and set the language to English. Change anything in the card, or tell me below, and the preview updates as you go." },
+      { type: "ai", delay: 500, text: "First, how it looks. I've used your brand color and logo from {{brand.domain}}. Change anything in the card, or tell me below, and the preview updates as you go." },
       LOOK_CARD,
 
       // 2b. Availability
       { type: "ai", delay: 600, text: "Next, when your team can answer. I've made chat live whenever an agent is available in Gorgias. When no one is, shoppers can leave a message." },
       AVAILABILITY_CARD,
 
-      // 2c. Chat features (Shopify only: order management)
+      // 2c. Chat settings: language, plus order management on Shopify
       { type: "when", if: isShopify, then: [
-        { type: "ai", delay: 600, text: "Last, order management. Customers can track and cancel their orders, or report an issue, right in the chat, without waiting for your team. I've turned it on, so you can see it in the preview." },
+        { type: "ai", delay: 600, text: "Last, a couple of settings. I've turned on order management, so customers can track and cancel their orders, or report an issue, right in the chat. You can see it in the preview. I've also set the language to English." },
         { type: "do", run: (ctx) => { ctx.set("chatFeaturesShown", true); if (chat(ctx).orderManagement) ctx.set("chatPreviewView", "orders"); } },
         refresh,
-        FEATURES_CARD,
+      ], else: [
+        { type: "ai", delay: 600, text: "Last, the language. I've set it to English. Change it in the card if your shoppers mostly write in another language." },
       ] },
+      SETTINGS_CARD,
 
       // 3–4. Install, then chat is live (win)
       { type: "when", if: isShopify, then: SHOPIFY_INSTALL, else: SNIPPET_INSTALL },

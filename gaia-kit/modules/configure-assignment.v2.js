@@ -7,9 +7,10 @@
  *    invite card. Everyone invited joins "Default - all".
  * 2. Set up silently (Julien, 2026-12-02): SC1 the team "Default - all" with the account owner, SC2 the rule
  *    "Auto-assignment" (when a ticket is created, assign team Default - all), SC3 the Workflows › Ticket assignment
- *    settings on their defaults. Gaia then shows every inbox rule in one "Rules for your inbox" card (Mac, 2026-12-02):
+ *    settings on their defaults. Gaia then shows every inbox rule in one "Organize and monitor your inbox" card (Mac, 2026-12-02):
  *    this rule, plus the rows of Configure assignment notification and Configure auto-closing (each module's `rules`).
- *    On by default: auto-assignment, notifications, spam auto-close; suggested (off): social auto-close.
+ *    On by default: auto-assignment, notifications, spam auto-close; off: social auto-close (social connected only).
+ *    No tags and no skip; the card confirms with "Confirm" (Julien/Mac, 2026-12-08).
  *    "View" opens the RulePanel; for auto-assignment it also shows the team and the editable assignment settings.
  * Win: Auto-assignment rule configured and auto-assign turned on. Payoff: First ticket assigned to a user.
  * Needs prototype components: InviteTeamArtifact (card), RuleGroupCard (card), RulePanel (panel).
@@ -36,7 +37,7 @@
     settings: settings(ctx), onSave: (v) => ctx.set("assignmentSettings", v),
   });
 
-  // "Rules for your inbox": this module's rule + the rules of the inbox modules that follow it, in one card
+  // "Organize and monitor your inbox": this module's rule + the rules of the inbox modules that follow it, in one card
   // (Mac, 2026-12-02). Each module lists its own rows (`rules`); the ones not in the plan or not available are left out.
   const RULE_MODULES = ["configure-assignment", "configure-assignment-notification", "configure-auto-closing"];
   const allRules = (ctx) => RULE_MODULES
@@ -44,7 +45,6 @@
     .filter((mod) => mod && mod.rules && ctx.plan.has(mod.id) && (!mod.available || mod.available(ctx)))
     .flatMap((mod) => mod.rules(ctx));
   const isOn = (ctx, r) => { const v = ctx.answers["rule:" + r.key]; return v === undefined ? !!r.defaultOn : v; };
-  const anySuggested = (ctx) => allRules(ctx).some((r) => !r.defaultOn);
 
   GaiaKit.defineModule({
     id: "configure-assignment", version: 2,
@@ -95,28 +95,20 @@
         },
       },
 
-      // 2. All inbox rules in one card: on by default (assignment, notifications, spam) + suggested (social).
+      // 2. All inbox rules in one card: on by default (assignment, notifications, spam), social ones off.
       { type: "verify", ms: 1100 },
-      { type: "ai", text: (ctx) => "Here are the rules I've set up for your inbox. " + (invites(ctx).length
-          ? "New tickets go to the team \"" + TEAM + "\", with you and " + listNames(invites(ctx).map((r) => r.name.split(" ")[0])) + ". "
-          : "New tickets go to the team \"" + TEAM + "\", which is just you for now. ")
-        + (anySuggested(ctx) ? "I've also suggested a few for social. Turn on the ones you want, or open any rule to change it." : "Open any rule to change it.") },
+      // Just the one line: the card shows the team, the rules and their on/off state (Mac, 2026-12-08).
+      { type: "ai", text: "Here's how I've set up your inbox so tickets get sorted and you hear about new ones." },
       {
         type: "card", id: "inboxRulesCard", component: "RuleGroupCard", await: true, delay: 300,
-        events: { onDone: "done", onSkip: "skip" }, devAnswer: "done",
+        events: { onDone: "done" }, devAnswer: "done",
         style: { marginTop: 4, marginBottom: 16 },
         props: (ctx) => ({
-          rows: allRules(ctx).map((r) => ({ ...r, on: isOn(ctx, r), suggested: !r.defaultOn, onToggle: (v) => ctx.set("rule:" + r.key, v), onView: r.open })),
+          rows: allRules(ctx).map((r) => ({ ...r, on: isOn(ctx, r), onToggle: (v) => ctx.set("rule:" + r.key, v), onView: r.open })),
           resolved: ctx.answers.inboxRulesCard || false,
         }),
         on: {
-          done: [{ type: "user", text: "Looks good" }],
-          // Skip for now: none of the rules are applied (each module then ends without a win), Gaia says where to find them.
-          skip: [
-            { type: "user", text: "Skip for now" },
-            { type: "do", run: (ctx) => allRules(ctx).forEach((r) => ctx.set("rule:" + r.key, false)) },
-            { type: "ai", delay: 300, text: "No problem, I won't turn these on. New tickets will wait in your inbox unassigned, and you can set up rules anytime in Settings › Rules." },
-          ],
+          done: [{ type: "user", text: "Confirm" }],
         },
       },
       // Auto-assignment switched off in the rules → no win.

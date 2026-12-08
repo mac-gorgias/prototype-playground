@@ -2,7 +2,7 @@
  * https://app.notion.com/p/4161ae2178f58006b071e2e2381f28be
  * 1. Loop check: skipped when the merchant's email is a connected support address (notification email →
  *    new ticket → new notification…). 2–3. "Assignment notification by email" (one branch per real user) is
- *    created silently, as the spec says. It's listed (on by default) in the "Rules for your inbox" card that
+ *    created silently, as the spec says. It's listed (on by default) in the "Organize and monitor your inbox" card that
  *    Configure assignment shows (Mac, 2026-12-02), where "View" opens it in the RulePanel.
  * Win: Assignment notification rule enabled. Payoff (proposed): first assignment notification email sent.
  * userEmail comes from the account (scenario), else "you@<domain>". */
@@ -24,7 +24,7 @@
     // 1. Loop check — locked (no steps, no win) when the user's email is a connected support address.
     available: (ctx) => !connectedAddresses(ctx).includes(userEmail(ctx)),
     lockedSteps: [],
-    // Row for the "Rules for your inbox" card (shown by Configure assignment). On by default.
+    // Row for the "Organize and monitor your inbox" card (shown by Configure assignment). On by default.
     rules: (ctx) => [{
       key: "notify", icon: "notify", title: "Assignment notifications", defaultOn: true,
       desc: multiUser(ctx) ? "Emails each person when a ticket is assigned to them." : "Emails you when a ticket is assigned to you.",
