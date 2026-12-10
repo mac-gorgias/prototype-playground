@@ -933,7 +933,7 @@ const URL_OPS = [
 ];
 const MATCH_OPTIONS = [{ key: "any", title: "at least one condition" }, { key: "all", title: "all conditions" }];
 const opTitle = (k) => (URL_OPS.find((o) => o.key === k) || { title: k }).title;
-function PageRulesArtifact({ title = "Where should chat show?", description, value, onChange, onSave, onAllPages, resolved }) {
+function PageRulesArtifact({ title = "Choose where chat appears", description, value, onChange, onSave, onAllPages, resolved }) {
   const [match, setMatch] = useState((value && value.match) || "any");
   const [rules, setRules] = useState(() => ((value && value.rules && value.rules.length) ? value.rules : [{ op: "contains", value: "" }]));
   const [errors, setErrors] = useState([]);
@@ -1167,12 +1167,16 @@ const RULE_ICONS = {
 const BOLT_ICON = (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#1E242E" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 1.5 3 9h4.5L7 14.5 13 7H8.5z" /></svg>
 );
-function RuleGroupCard({ title = "Organize and monitor your inbox", rows = [], resolved, onDone, onSkip, doneLabel = "Confirm" }) {
+function RuleGroupCard({ title = "Organize and monitor your inbox", description = "Route new tickets and filter out noise so your team focuses on replies.", rows = [], resolved, onDone, onSkip, doneLabel = "Confirm" }) {
   const btn = { height: 32, padding: "0 14px", fontSize: 14, fontWeight: 600, flexShrink: 0 };
   return (
     <div style={{ ...ARTIFACT_SHELL, padding: 0, gap: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 20px", borderBottom: "1px solid #EBECEF" }}>
-        {BOLT_ICON}<span style={{ fontSize: 14, fontWeight: 500, color: "#1E242E" }}>{title}</span>
+        {BOLT_ICON}
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 14, fontWeight: 500, color: "#1E242E" }}>{title}</div>
+          {description && <div style={{ fontSize: 13, color: "#5C6370", lineHeight: "18px", marginTop: 2 }}>{description}</div>}
+        </div>
       </div>
       <div style={{ padding: "4px 0" }}>
         {rows.map((r) => (

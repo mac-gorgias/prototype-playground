@@ -198,7 +198,6 @@
     events: { onSave: "save", onAllPages: "all" }, devAnswer: "save",
     style: { marginTop: 4, marginBottom: 16 },
     props: (ctx) => ({
-      description: "Chat shows on pages whose URL matches these conditions. Edit them, or add more.",
       value: pageRules(ctx),
       resolved: ctx.answers.chatPageRulesCard || false, // the outcome ("save" | "all"), stored under the card id
       onChange: (v) => ctx.set("chatPageRules", v),

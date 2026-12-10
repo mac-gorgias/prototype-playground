@@ -27,7 +27,7 @@
   const emailConnected = (ctx) => ctx.isDone("connect-email");
   const SPAM_RULE = { key: "spam", icon: "spam", defaultOn: true,
     rule: "[Auto-close] Auto-close spam emails", if: "The email is spam, a newsletter or an automated message",
-    title: "Auto-close spam emails", desc: "Leverage AI to close tickets that don't need an answer from agents." };
+    title: "Auto-close spam emails", desc: "Uses AI to close spam that needs no reply." };
   const SOCIAL_ICONS = { comments: "comment", stories: "story", giveaways: "gift" };
   const isOn = (ctx, r) => { const v = ctx.answers["rule:" + r.key]; return v === undefined ? !!r.defaultOn : v; };
   const openRule = (ctx, r) => ctx.openPanel("RulePanel", {
